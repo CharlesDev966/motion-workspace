@@ -1,6 +1,7 @@
 import { isDescendant } from './transform'
 import { PROPS, EASINGS, type Keyframes } from './animate'
 import { cleanSize, replaceProject } from './history'
+import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
 
 /** Project as JSON. Media files are not embedded, only their layers' settings and names. */
@@ -27,10 +28,15 @@ function readLayer(raw: Record<string, unknown>): Layer {
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
-    if (key !== 'keyframes' && key !== 'points' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
+    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
   if (Array.isArray(raw.points))
     layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
+  // a bad colour string would make the canvas throw, so these are checked one by one
+  if (!isColor(layer.baseColor)) layer.baseColor = '#000000'
+  if (Array.isArray(raw.blobs))
+    layer.blobs = raw.blobs.filter((b) => isColor(b?.color) && [b.x, b.y, b.radius].every(Number.isFinite)).slice(0, 6)
+      .map(({ color, x, y, radius }) => ({ color, x, y, radius }))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {
     const keys = Array.isArray(saved[prop]) ? saved[prop]!.filter((k) =>

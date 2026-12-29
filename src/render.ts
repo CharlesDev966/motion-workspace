@@ -2,6 +2,7 @@ import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
 import { activeCamera, applyLens, lensFor, type Lens } from './camera'
 import { trace } from './path'
+import { grainTile, meshFill, releaseMesh } from './mesh'
 import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
@@ -84,6 +85,20 @@ function strokeShape(ctx: CanvasRenderingContext2D, l: Layer) {
   ctx.stroke()
 }
 
+/** Film grain over the current path, in canvas pixels so it stays crisp at any scale or zoom. */
+function addGrain(ctx: CanvasRenderingContext2D, amount: number) {
+  ctx.save()
+  ctx.clip()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha *= amount
+  ctx.shadowColor = 'transparent'
+  ctx.filter = 'none'
+  ctx.fillStyle = ctx.createPattern(grainTile(), 'repeat')!
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  ctx.restore()
+}
+
 function castShadow(ctx: CanvasRenderingContext2D, l: Layer, pixels: number, tilt = 0) {
   const offset = rotate({ x: l.shadowX * pixels, y: l.shadowY * pixels }, -tilt)
   ctx.shadowColor = l.shadowColor
@@ -146,11 +161,34 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   else if (isShape(l)) {
     // under a camera the backdrop is painted far past its box, so no move can reveal an edge
     const grow = view && l.backdrop && l.mask === 'none' ? 40 : 1
-    if (fill && l.type === 'rect') ctx.fillRect((-l.width * grow) / 2, (-l.height * grow) / 2, l.width * grow, l.height * grow)
-    else if (fill) {
+    const outline = () => {
       ctx.beginPath()
-      ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
-      ctx.fill()
+      if (l.type === 'rect') ctx.rect((-l.width * grow) / 2, (-l.height * grow) / 2, l.width * grow, l.height * grow)
+      else ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
+    }
+    if (fill) {
+      if (l.fillType === 'mesh') {
+        const { pattern, half } = meshFill(ctx, l, l.width / span, l.height / span, time)
+        if (grow > 1 && l.type === 'rect') { // plain base colour around the texture
+          outline()
+          ctx.rect(-half, -half, half * 2, half * 2)
+          ctx.fillStyle = l.baseColor
+          ctx.fill('evenodd')
+          ctx.fillStyle = pattern
+          ctx.fillRect(-half, -half, half * 2, half * 2)
+        } else {
+          ctx.fillStyle = pattern
+          outline()
+          ctx.fill()
+        }
+      } else {
+        outline()
+        ctx.fill()
+      }
+      if (l.grain > 0 && !draft && !matte) {
+        outline()
+        addGrain(ctx, l.grain / 100)
+      }
     }
     // a second draw would intersect an alpha matte, so a filled matte uses its fill alone
     if (l.stroke && !(op === 'destination-in' && fill)) strokeShape(ctx, l)
@@ -272,6 +310,7 @@ function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], cur
 // one scratch canvas shared by track mattes and adjustment layers
 let scratch: OffscreenCanvas | null = null
 export function releaseScratch() {
+  releaseMesh()
   if (scratch) scratch.width = scratch.height = 0
   scratch = null
   for (const c of [flat, warped]) if (c) c.width = c.height = 0

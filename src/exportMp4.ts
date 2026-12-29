@@ -16,7 +16,9 @@ export async function exportMp4({ layers, width, height, fps, duration, motionBl
   let config: VideoEncoderConfig | undefined
   const level = width * height > 1920 * 1088 ? '33' : fps > 30 ? '2a' : '28'
   for (const codec of ['avc1.6400', 'avc1.4d00', 'avc1.4200'].map((c) => c + level)) {
-    const candidate = { codec, width, height, framerate: fps, bitrate: 8_000_000 }
+    // grain is fine detail that changes under motion, and turns blocky at the usual rate
+    const bitrate = layers.some((l) => l.visible && l.grain > 0) ? 16_000_000 : 8_000_000
+    const candidate = { codec, width, height, framerate: fps, bitrate }
     if ((await VideoEncoder.isConfigSupported(candidate)).supported) { config = candidate; break }
   }
   if (!config) throw new Error(`This browser cannot encode H.264 at ${width}x${height}. Try the latest Chrome or Edge.`)

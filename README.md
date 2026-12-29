@@ -33,7 +33,7 @@ npm run dev
 - **Templates** loads a lower third, social promo card or text reveal.
 - **Add Path** draws a polyline or smooth curve that animates with Trim Paths.
 - **Add Camera** adds a keyframeable Pan, Zoom and Tilt camera with 3D parallax.
-- **Backdrops** applies one of 12 studio gradients to a locked, oversized bottom layer, with optional Animated Aurora / Flow.
+- **Backdrops** applies one of 10 mesh auras (or 12 linear gradients) to a locked, oversized bottom layer, with Animated Drift and Film Grain.
 - The project auto-saves in this browser; reopen the app to restore it. Images and audio need **Relink File**.
 - **Wiggle** shakes a layer without keyframes.
 - **Adjustment layers** apply blur, glow, blend mode and wiggle to everything below them.

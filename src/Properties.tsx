@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Timer } from 'lucide-react'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
+import { DEFAULT_BLOBS } from './mesh'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-0.5 focus:border-sky-500 focus:outline-none'
@@ -128,20 +129,44 @@ export default function Properties() {
           {layer.type !== 'image' && !((layer.type === 'path' || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
             <>
               <div className="flex gap-1">
-                {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient']] as const).map(([fillType, label]) => (
-                  <button key={fillType} type="button" aria-pressed={layer.fillType === fillType} onClick={() => set({ fillType })}
+                {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient'], ['mesh', 'Mesh']] as const)
+                  .filter(([type]) => type !== 'mesh' || layer.type === 'rect' || layer.type === 'circle').map(([fillType, label]) => (
+                  <button key={fillType} type="button" aria-pressed={layer.fillType === fillType}
+                    onClick={() => set({ fillType, ...(fillType === 'mesh' && !layer.blobs.length && { blobs: DEFAULT_BLOBS }) })}
                     className="flex-1 rounded border border-[#2a2a2a] py-0.5 aria-pressed:border-sky-500 aria-pressed:text-sky-400">
                     {label}
                   </button>
                 ))}
               </div>
-              {([['fill', layer.fillType === 'gradient' ? 'Color 1' : 'Fill color'], ...(layer.fillType === 'gradient'
+              {layer.fillType === 'mesh' ? (
+                <>
+                  <label className="flex items-center gap-2">
+                    <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Base color</span>
+                    <input type="color" value={layer.baseColor} onChange={(e) => set({ baseColor: e.target.value })} className="h-6 w-full bg-transparent" />
+                  </label>
+                  {layer.blobs.map((b, i) => {
+                    const edit = (change: Partial<typeof b>) => set({ blobs: layer.blobs.map((o, j) => (j === i ? { ...o, ...change } : o)) })
+                    return (
+                      <div key={i} className="flex items-center gap-2">
+                        <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Aura {i + 1}</span>
+                        <input type="color" aria-label={`Aura ${i + 1} color`} value={b.color} onChange={(e) => edit({ color: e.target.value })} className="h-6 w-10 shrink-0 bg-transparent" />
+                        <input type="range" aria-label={`Aura ${i + 1} size`} className="min-w-0 flex-1 accent-sky-500" min={0.1} max={0.75} step={0.01} value={b.radius} onChange={(e) => edit({ radius: Number(e.target.value) })} />
+                      </div>
+                    )
+                  })}
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={layer.flow} onChange={(e) => set({ flow: e.target.checked })} /> Animated Drift
+                  </label>
+                  {layer.flow && <Num label="Speed ×" value={layer.driftSpeed} min={0.1} max={3} step={0.1} onChange={(driftSpeed) => set({ driftSpeed })} />}
+                </>
+              ) : ([['fill', layer.fillType === 'gradient' ? 'Color 1' : 'Fill color'], ...(layer.fillType === 'gradient'
                 ? [...(layer.fillMid ? [['fillMid', 'Middle color'] as const] : []), ['fill2', 'Color 2'] as const] : [])] as const).map(([name, label]) => (
                 <label key={name} className="flex items-center gap-2">
                   <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
                   <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-6 w-full bg-transparent" />
                 </label>
               ))}
+              {(layer.type === 'rect' || layer.type === 'circle') && <Num label="Film Grain %" value={layer.grain} min={0} max={100} onChange={(grain) => set({ grain })} />}
               {layer.fillType === 'gradient' && (
                 <div className="flex items-center gap-2">
                   <Stopwatch id={layer.id} label="Gradient angle" props={['gradientAngle']} />
