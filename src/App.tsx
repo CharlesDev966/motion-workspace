@@ -41,6 +41,13 @@ export default function App() {
   return (
     <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)_30vh]">
       <header className="col-span-3 flex flex-wrap items-center gap-2 border-b border-[#2a2a2a] bg-[#1e1e1e] px-3 py-2">
+        <div className="mr-2 flex items-center gap-2 border-r border-[#2a2a2a] pr-3">
+          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-500/30 bg-sky-500/10 py-1 pl-1 pr-3 font-semibold text-sky-300">
+            <span aria-hidden className="grid size-5 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-[11px] font-bold text-white">C</span>
+            Cloudie Motion
+          </span>
+          <a href="/" className="whitespace-nowrap rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">← Design Studio</a>
+        </div>
         {tools.map(([type, label, Icon]) => (
           <button key={type} onClick={() => add(type)}
             className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
