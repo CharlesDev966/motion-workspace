@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { isDescendant, reparent } from './transform'
+import { pathBox } from './path'
+import type { Point } from './geometry'
 import { EASINGS, PROPS, getAnimatedLayerState, type Bezier, type Keyframe, type Keyframes, type Prop } from './animate'
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
@@ -9,7 +11,7 @@ export type Mask = 'none' | 'circle' | 'rounded' | 'star'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type Matte = 'none' | 'alpha' | 'inverted'
-export type LayerType = 'rect' | 'circle' | 'text' | 'image' | 'adjustment'
+export type LayerType = 'rect' | 'circle' | 'text' | 'image' | 'adjustment' | 'path' | 'camera'
 export interface Layer {
   id: string; name: string; type: LayerType
   x: number; y: number // centre of the layer
@@ -34,12 +36,17 @@ export interface Layer {
   backdrop: boolean // full-bleed background, pinned to the bottom while locked
   flow: boolean // gradient turns and drifts over time
   parentId: string
+  points: Point[]; smooth: boolean // path layers: fractions of width/height from the centre
+  panX: number; panY: number; zoom: number; tilt: number // camera layers: px, px, percent, degrees
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  drawing: Point[] | null // clicked points while the path tool is on
+  togglePathTool: () => void
+  finishPath: () => void
   width: number
   height: number
   setParent: (id: string, parentId: string) => void
@@ -102,16 +109,23 @@ export function makeLayer(type: LayerType): Layer {
       width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
-      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000' }[type],
+      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000' }[type],
       text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
-      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, parentId: '', blur: 0, blend: 'normal',
+      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }
 
 export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
+  drawing: null,
+  togglePathTool: () => set((s) => ({ drawing: s.drawing ? null : [], isPlaying: false, selectedId: null, selectedKey: null })),
+  finishPath: () => {
+    const points = get().drawing
+    set({ drawing: null })
+    if (points && points.length > 1) get().add('path', { ...pathBox(points), stroke: true, strokeFill: false })
+  },
   previewScale: 1,
   motionBlur: true,
   draft: false,
@@ -207,10 +221,11 @@ export const useStore = create<State>()((set, get) => ({
     const offset = (s.layers.length % 8) * 40
     const layer: Layer = {
       ...makeLayer(type),
-      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image', adjustment: 'Adjustment' }[type]} ${n}`,
+      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image', adjustment: 'Adjustment', path: 'Path', camera: 'Camera' }[type]} ${n}`,
       x: s.width / 2 + offset, y: s.height / 2 + offset, outPoint: s.duration,
       // adjustment layers cover the whole frame
       ...(type === 'adjustment' && { x: s.width / 2, y: s.height / 2, width: s.width, height: s.height }),
+      ...(type === 'camera' && { x: s.width / 2, y: s.height / 2 }),
       ...extra,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }

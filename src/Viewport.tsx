@@ -5,6 +5,8 @@ import { renderCanvas } from './render'
 import { snap, type Guide } from './snapping'
 import { corners3D, depthScale, inQuad, is3D } from './three'
 import { wiggleOffset } from './wiggle'
+import { activeCamera, lensFor, project, unproject } from './camera'
+import { trace } from './path'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
 type Drag =
@@ -15,12 +17,26 @@ type Drag =
 const angle = (l: Layer, p: Point) => (Math.atan2(p.y - l.y, p.x - l.x) * 180) / Math.PI
 const knob = (l: Layer, unit: number) => toWorld(l, 0, -l.height / 2 - (36 * unit) / l.scale)
 
+/** The camera as this layer sees it right now. */
+function lensOf(l: Layer) {
+  const { layers, currentTime, perspective } = useStore.getState()
+  const camera = activeCamera(layers, currentTime)
+  return camera && lensFor(camera, l, perspective)
+}
+/** A canvas position in the space the layer is positioned in, undoing the camera. */
+function inScene(l: Layer, p: Point) {
+  const { width, height } = useStore.getState()
+  return unproject(lensOf(l), p, width, height)
+}
+
 export default function Viewport() {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
+  const drawing = useStore((s) => !!s.drawing)
   const guides = useRef<Guide[]>([])
   const redraw = useRef(() => {})
+  const hover = useRef<Point | null>(null) // pointer, while drawing a path
   /** composition pixels per screen pixel */
   const unit = () => {
     const { width } = useStore.getState()
@@ -50,12 +66,28 @@ export default function Viewport() {
         else { ctx.moveTo(0, at); ctx.lineTo(width, at) }
         ctx.stroke()
       }
+      const { drawing } = useStore.getState()
+      if (drawing) {
+        const camera = activeCamera(layers, currentTime), u = unit()
+        const placed = drawing.map((p) => project(camera, p, width, height))
+        const line = hover.current && placed.length ? [...placed, hover.current] : placed
+        ctx.strokeStyle = '#3ea6ff'
+        ctx.fillStyle = '#fff'
+        ctx.lineWidth = 2 * u
+        ctx.beginPath()
+        trace(line, false).forEach((p) => ctx.lineTo(p.x, p.y))
+        ctx.stroke()
+        for (const p of placed) { ctx.beginPath(); ctx.arc(p.x, p.y, 4 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+        return
+      }
       const found = layers.find((v) => v.id === selectedId)
       const l = found && worldState(found, layers, currentTime)
-      if (!l || l.type === 'adjustment' || !isActive(l, currentTime)) return
+      if (!l || l.type === 'adjustment' || l.type === 'camera' || !isActive(l, currentTime)) return
       const u = unit()
+      const lens = lensOf(l), zoom = lens?.zoom ?? 1
+      const show = (p: Point) => project(lens, p, width, height)
       const tilted = is3D(l)
-      const pts = tilted ? corners3D(l, width, height, perspective) : CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))
+      const pts = (tilted ? corners3D(l, width, height, perspective) : CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))).map(show)
       ctx.strokeStyle = l.locked ? '#888' : '#3ea6ff'
       ctx.fillStyle = '#fff'
       ctx.lineWidth = 1.5 * u
@@ -64,7 +96,7 @@ export default function Viewport() {
       ctx.closePath()
       ctx.stroke()
       if (l.locked || tilted) return // tilted layers are edited in Properties
-      const top = toWorld(l, 0, -l.height / 2), k = knob(l, u)
+      const top = show(toWorld(l, 0, -l.height / 2)), k = show(knob(l, u / zoom))
       ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(k.x, k.y); ctx.stroke()
       for (const p of pts) {
         ctx.fillRect(p.x - 5 * u, p.y - 5 * u, 10 * u, 10 * u)
@@ -76,7 +108,20 @@ export default function Viewport() {
     const fit = new ResizeObserver(draw)
     fit.observe(box.current!)
     const unsubscribe = useStore.subscribe(draw) // redraws without React re-renders
-    return () => { fit.disconnect(); unsubscribe() }
+    // capture phase, so these keys don't also delete layers or press the focused button while drawing
+    const onKey = (e: KeyboardEvent) => {
+      const { drawing, finishPath, togglePathTool } = useStore.getState()
+      if (!drawing || document.querySelector('dialog[open]')) return
+      const back = e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')
+      if (e.key !== 'Enter' && e.key !== 'Escape' && !back) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Enter') finishPath()
+      else if (e.key === 'Escape') togglePathTool()
+      else useStore.setState({ drawing: drawing.slice(0, -1) })
+    }
+    addEventListener('keydown', onKey, true)
+    return () => { fit.disconnect(); unsubscribe(); removeEventListener('keydown', onKey, true) }
   }, [])
 
   const point = (e: PointerEvent): Point => {
@@ -89,8 +134,9 @@ export default function Viewport() {
     const { layers, selectedId, currentTime } = useStore.getState()
     const found = layers.find((v) => v.id === selectedId)
     const l = found && worldState(found, layers, currentTime)
-    if (!l || l.locked || l.type === 'adjustment' || is3D(l) || !isActive(l, currentTime)) return null
-    const u = unit(), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
+    if (!l || l.locked || l.type === 'adjustment' || l.type === 'camera' || is3D(l) || !isActive(l, currentTime)) return null
+    p = inScene(l, p)
+    const u = unit() / (lensOf(l)?.zoom ?? 1), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
     const spin: Drag = { mode: 'rotate', layer: l, startAngle: angle(l, p) }
     if (near(knob(l, u), 12)) return spin
     for (const [sx, sy] of CORNERS) {
@@ -104,25 +150,42 @@ export default function Viewport() {
   const down = (e: PointerEvent) => {
     useStore.getState().setPlaying(false)
     const p = point(e)
+    const { drawing, layers: all, currentTime: now, width: w, height: h } = useStore.getState()
+    if (drawing) {
+      const camera = activeCamera(all, now), last = drawing.at(-1)
+      const shown = last && project(camera, last, w, h)
+      // the second press of a double-click lands on the first, so it adds nothing
+      if (!shown || Math.hypot(p.x - shown.x, p.y - shown.y) > 6 * unit())
+        useStore.setState({ drawing: [...drawing, unproject(camera, p, w, h)] })
+      return
+    }
     let next = handleAt(p)
     if (!next) {
       const { layers, select, currentTime, width, height, perspective } = useStore.getState()
-      const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && (is3D(l) ? inQuad(p, corners3D(l, width, height, perspective)) : contains(l, p)))
+      const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && l.type !== 'camera'
+        && (is3D(l) ? inQuad(inScene(l, p), corners3D(l, width, height, perspective)) : contains(l, inScene(l, p))))
       select(hit?.id ?? null)
-      if (hit) next = { mode: 'move', layer: hit, start: p }
+      if (hit) next = { mode: 'move', layer: hit, start: inScene(hit, p) }
     }
     drag.current = next
     canvas.current!.setPointerCapture(e.pointerId)
   }
 
   const moveTo = (e: PointerEvent) => {
-    const p = point(e), d = drag.current
+    let p = point(e)
+    const d = drag.current
+    if (useStore.getState().drawing) {
+      hover.current = p
+      canvas.current!.style.cursor = 'crosshair'
+      return redraw.current()
+    }
     if (!d) {
       const mode = handleAt(p)?.mode
       canvas.current!.style.cursor = mode === 'resize' ? 'nwse-resize' : mode === 'rotate' ? 'grab' : 'default'
       return
     }
     const l = d.layer
+    p = inScene(l, p)
     let patch: Partial<Layer>
     if (d.mode === 'move') {
       const { width, height, perspective } = useStore.getState()
@@ -130,6 +193,9 @@ export default function Viewport() {
         const f = depthScale(perspective, l.z) || 1
         guides.current = []
         patch = { x: l.x + (p.x - d.start.x) / f, y: l.y + (p.y - d.start.y) / f }
+      } else if (lensOf(l)) { // the composition's edges are not the frame's under a camera, so no snapping
+        guides.current = []
+        patch = { x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }
       } else {
       const snapped = snap({ ...l, x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }, width, height, 8 * unit())
       guides.current = snapped.guides // set before update(), which redraws
@@ -165,7 +231,13 @@ export default function Viewport() {
       <div ref={box} className="relative h-full w-full overflow-hidden">
         <canvas ref={canvas}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 touch-none ring-1 ring-[#2a2a2a]"
-          onPointerDown={down} onPointerMove={moveTo} onPointerUp={end} onPointerCancel={end} />
+          onPointerDown={down} onPointerMove={moveTo} onPointerUp={end} onPointerCancel={end} onDoubleClick={() => useStore.getState().finishPath()}
+          onPointerLeave={() => { hover.current = null; redraw.current() }} />
+        {drawing && (
+          <p role="status" className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-3 py-1">
+            Click to add points. Double-click or Enter to finish, Esc to cancel.
+          </p>
+        )}
       </div>
     </main>
   )

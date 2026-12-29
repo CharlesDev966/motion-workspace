@@ -21,14 +21,16 @@ export function saveProject() {
 
 /** Keep only values whose type matches the default, so a bad file can't crash the editor. */
 function readLayer(raw: Record<string, unknown>): Layer {
-  if (!['rect', 'circle', 'text', 'image', 'adjustment'].includes(raw?.type as string)) throw new Error('Unknown layer type')
+  if (!['rect', 'circle', 'text', 'image', 'adjustment', 'path', 'camera'].includes(raw?.type as string)) throw new Error('Unknown layer type')
   const layer = makeLayer(raw.type as Layer['type'])
   if (typeof raw.id === 'string') layer.id = raw.id
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
-    if (key !== 'keyframes' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
+    if (key !== 'keyframes' && key !== 'points' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
+  if (Array.isArray(raw.points))
+    layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {
     const keys = Array.isArray(saved[prop]) ? saved[prop]!.filter((k) =>

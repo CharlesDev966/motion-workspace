@@ -1,8 +1,11 @@
 import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
+import { activeCamera, applyLens, lensFor, type Lens } from './camera'
+import { trace } from './path'
 import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
+import { rotate } from './geometry'
 import { isActive, type Layer } from './store'
 
 const easeOut = (p: number) => 1 - (1 - p) ** 3
@@ -55,17 +58,21 @@ function filterFor(l: Layer, scale: number) {
 const isShape = (l: Layer) => l.type === 'rect' || l.type === 'circle'
 const trimSpan = (l: Layer) => Math.abs(l.trimEnd - l.trimStart) / 100
 
-/** Outline of a rectangle or ellipse, dashed so only the trimmed part shows. */
+/** Stroke of a rectangle, ellipse or path, dashed so only the trimmed part shows. */
 function strokeShape(ctx: CanvasRenderingContext2D, l: Layer) {
   const span = trimSpan(l)
   if (span <= 0) return
   const w = l.width / 2, h = l.height / 2
+  const line = l.type === 'path' ? trace(l.points.map((p) => ({ x: p.x * l.width, y: p.y * l.height })), l.smooth) : null
+  if (line && line.length < 2) return
   // ellipse circumference by Ramanujan's approximation (exact for circles)
-  const length = l.type === 'circle'
+  const length = line ? line.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0), 0)
+    : l.type === 'circle'
     ? Math.PI * (3 * (w + h) - Math.sqrt((3 * w + h) * (w + 3 * h)))
     : 2 * (l.width + l.height)
   ctx.beginPath()
-  if (l.type === 'circle') ctx.ellipse(0, 0, w, h, 0, -Math.PI / 2, Math.PI * 1.5) // starts at 12 o'clock
+  if (line) { ctx.lineJoin = 'round'; line.forEach((p) => ctx.lineTo(p.x, p.y)) }
+  else if (l.type === 'circle') ctx.ellipse(0, 0, w, h, 0, -Math.PI / 2, Math.PI * 1.5) // starts at 12 o'clock
   else ctx.rect(-w, -h, l.width, l.height) // starts top left, clockwise
   if (span < 1) {
     ctx.setLineDash([span * length, (1 - span) * length])
@@ -77,20 +84,34 @@ function strokeShape(ctx: CanvasRenderingContext2D, l: Layer) {
   ctx.stroke()
 }
 
+function castShadow(ctx: CanvasRenderingContext2D, l: Layer, pixels: number, tilt = 0) {
+  const offset = rotate({ x: l.shadowX * pixels, y: l.shadowY * pixels }, -tilt)
+  ctx.shadowColor = l.shadowColor
+  ctx.shadowBlur = l.shadowBlur * pixels
+  ctx.shadowOffsetX = offset.x
+  ctx.shadowOffsetY = offset.y
+}
+
+const cameraMoved = (a: Lens | null, b: Lens | null) => !!a && !!b
+  && (Math.hypot(a.panX - b.panX, a.panY - b.panY) > 0.5 || Math.abs(a.zoom - b.zoom) > 0.002 || Math.abs(a.tilt - b.tilt) > 0.1)
+
 const SHUTTER = 0.015 // seconds of movement that motion blur covers
 const GHOSTS = 3
 
-function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha = 1, op?: GlobalCompositeOperation) {
+function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha = 1, op?: GlobalCompositeOperation, camera: Lens | null = null) {
   const matte = op === 'destination-in' || op === 'destination-out'
+  const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale
+  const view = camera && lensFor(camera, l, perspective)
+  const zoom = view?.zoom ?? 1
   if (is3D(l)) {
-    const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale
-    if (l.rotateX || l.rotateY) return drawTilted(ctx, l, time, scale, alpha, op)
+    if (l.rotateX || l.rotateY) return drawTilted(ctx, l, time, scale, alpha, op, view)
     // depth alone needs no warping, just a move and a resize
     const f = depthScale(perspective, l.z)
     if (!f) return
     l = { ...l, x: width / 2 + (l.x - width / 2) * f, y: height / 2 + (l.y - height / 2) * f, scale: l.scale * f }
   }
   ctx.save()
+  if (view) applyLens(ctx, view, width, height)
   ctx.translate(l.x, l.y)
   ctx.rotate((l.rotation * Math.PI) / 180)
   ctx.scale(l.scale, l.scale)
@@ -110,14 +131,10 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   const span = l.backdrop ? BLEED : 1
   ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width / span, l.height / span, time) : l.fill
   ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
-  const filter = filterFor(l, scale)
+  // blur and shadows are measured in canvas pixels, so they follow the zoom by hand
+  const filter = filterFor(l, scale * zoom)
   if (filter) ctx.filter = filter // left untouched otherwise; restore() resets it
-  if (l.shadow && !matte && !draft) {
-    ctx.shadowColor = l.shadowColor
-    ctx.shadowBlur = l.shadowBlur * scale
-    ctx.shadowOffsetX = l.shadowX * scale
-    ctx.shadowOffsetY = l.shadowY * scale
-  }
+  if (l.shadow && !matte && !draft) castShadow(ctx, l, scale * zoom, view?.tilt)
   if (l.mask !== 'none') {
     maskPath(ctx, l.mask, l.width, l.height)
     // an alpha matte must also erase everything outside its own mask, which clip() would protect
@@ -125,8 +142,11 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     else ctx.clip()
   }
   const fill = !l.stroke || l.strokeFill
-  if (isShape(l)) {
-    if (fill && l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
+  if (l.type === 'path') strokeShape(ctx, l)
+  else if (isShape(l)) {
+    // under a camera the backdrop is painted far past its box, so no move can reveal an edge
+    const grow = view && l.backdrop && l.mask === 'none' ? 40 : 1
+    if (fill && l.type === 'rect') ctx.fillRect((-l.width * grow) / 2, (-l.height * grow) / 2, l.width * grow, l.height * grow)
     else if (fill) {
       ctx.beginPath()
       ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
@@ -165,12 +185,13 @@ function sized(canvas: OffscreenCanvas | null, width: number, height: number) {
   return [canvas, c] as const
 }
 
-function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha: number, op?: GlobalCompositeOperation) {
+function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha: number, op: GlobalCompositeOperation | undefined, view: Lens | null) {
+  const zoom = view?.zoom ?? 1
   // half size of the flat picture, with room for strokes, blur and text presets
   const pad = (l.stroke ? l.strokeWidth : 0) + l.blur * 3 + (l.type === 'text' && l.textAnim === 'fadeUp' ? 80 : 0) + 4
   const halfW = (l.width / 2) * 1.15 + pad
   const halfH = (Math.max(l.height, l.type === 'text' ? l.fontSize * 1.4 : 0) / 2) * 1.15 + pad
-  const res = Math.min(l.scale * scale, 1024 / Math.max(halfW, halfH)) // capped to save memory
+  const res = Math.min(l.scale * scale * zoom, 1024 / Math.max(halfW, halfH)) // capped to save memory
   if (res <= 0) return
   const tw = Math.ceil(halfW * 2 * res), th = Math.ceil(halfH * 2 * res)
   const [picture, p] = sized(flat, tw, th)
@@ -180,11 +201,14 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
   const [target, t] = sized(warped, ctx.canvas.width, ctx.canvas.height)
   warped = target
   const to = projector(l, ctx.canvas.width / scale, ctx.canvas.height / scale, perspective)
+  t.setTransform(scale, 0, 0, scale, 0, 0)
+  if (view) applyLens(t, view, ctx.canvas.width / scale, ctx.canvas.height / scale)
+  const seam = 0.8 / (scale * zoom)
   const cols = l.rotateY ? 14 : 4, rows = l.rotateX ? 14 : 4
   const grid = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => {
     const sx = (i / cols) * tw, sy = (j / rows) * th
     const d = to((sx - tw / 2) / res, (sy - th / 2) / res)
-    return { sx, sy, x: d.x * scale, y: d.y * scale, ok: d.f > 0 }
+    return { sx, sy, x: d.x, y: d.y, ok: d.f > 0 }
   }))
   type V = (typeof grid)[number][number]
   const triangle = (a: V, b: V, c: V) => {
@@ -198,7 +222,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
     t.beginPath()
     for (const q of [a, b, c]) { // grown by under a pixel to hide the seams
       const d = Math.hypot(q.x - mx, q.y - my) || 1
-      t.lineTo(q.x + ((q.x - mx) / d) * 0.8, q.y + ((q.y - my) / d) * 0.8)
+      t.lineTo(q.x + ((q.x - mx) / d) * seam, q.y + ((q.y - my) / d) * seam)
     }
     t.clip()
     t.transform(m11, m12, m21, m22, a.x - m11 * a.sx - m21 * a.sy, a.y - m12 * a.sx - m22 * a.sy)
@@ -218,10 +242,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
   ctx.globalAlpha = l.opacity * alpha
   ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
   if (l.shadow && !draft && op !== 'destination-in' && op !== 'destination-out') {
-    ctx.shadowColor = l.shadowColor
-    ctx.shadowBlur = l.shadowBlur * scale
-    ctx.shadowOffsetX = l.shadowX * scale
-    ctx.shadowOffsetY = l.shadowY * scale
+    castShadow(ctx, l, scale * zoom, view?.tilt)
   }
   ctx.drawImage(target, 0, 0)
   ctx.restore()
@@ -237,13 +258,15 @@ const isMoving = (a: Layer, b: Layer, time: number) =>
 function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], currentTime: number, scale: number, motionBlur: boolean, op?: GlobalCompositeOperation) {
   const l = worldState(layer, layers, currentTime)
   const before = Math.max(l.inPoint, currentTime - SHUTTER)
-  if (motionBlur && l.motionBlur && before < currentTime && isMoving(l, worldState(layer, layers, before), currentTime)) {
+  const camera = activeCamera(layers, currentTime)
+  if (motionBlur && l.motionBlur && before < currentTime
+    && (isMoving(l, worldState(layer, layers, before), currentTime) || cameraMoved(camera, activeCamera(layers, before)))) {
     for (let i = GHOSTS; i > 0; i--) { // oldest first, sharp layer drawn last
       const time = currentTime - (SHUTTER * i) / GHOSTS
-      if (time >= l.inPoint) drawLayer(ctx, worldState(layer, layers, time), time, scale, 0.25, op)
+      if (time >= l.inPoint) drawLayer(ctx, worldState(layer, layers, time), time, scale, 0.25, op, activeCamera(layers, time))
     }
   }
-  drawLayer(ctx, l, currentTime, scale, 1, op)
+  drawLayer(ctx, l, currentTime, scale, 1, op, camera)
 }
 
 // one scratch canvas shared by track mattes and adjustment layers
@@ -294,6 +317,7 @@ function hasPixels(l: Layer, time: number) {
   const age = time - l.inPoint
   if (!isActive({ ...l, visible: true }, time) || l.opacity <= 0) return false
   if (l.type === 'image') return !!l.img
+  if (l.type === 'path') return l.points.length > 1 && trimSpan(l) > 0
   if (isShape(l)) return !l.stroke || l.strokeFill || trimSpan(l) > 0
   if (l.type !== 'text') return true
   if ((l.textAnim === 'fadeUp' || l.textAnim === 'popScale') && age <= 0) return false
@@ -307,7 +331,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
   paint(buffer, layer, layers, time, scale, motionBlur, 'source-over')
   // the content is already down, so the matte cuts it with the destination-* form of source-in/out
   const matte = worldState(source, layers, time)
-  if (hasPixels(matte, time)) drawLayer(buffer, matte, time, scale, 1, layer.matte === 'alpha' ? 'destination-in' : 'destination-out')
+  if (hasPixels(matte, time)) drawLayer(buffer, matte, time, scale, 1, layer.matte === 'alpha' ? 'destination-in' : 'destination-out', activeCamera(layers, time))
   else if (layer.matte === 'alpha') return
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -339,9 +363,11 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
   // effects such as glow need transparency around the layers, so the background then goes in last
   const deferred = layers.some((l) => l.type === 'adjustment' && isActive(l, currentTime) && hasAdjustment(l))
   if (!deferred) paintBackground()
-  layers.forEach((layer, i) => {
+  // cameras are not drawn, and must not break the "matte is the layer above" pairing
+  const drawn = layers.filter((l) => l.type !== 'camera')
+  drawn.forEach((layer, i) => {
     // a layer serving as a matte for the one below is not drawn by itself
-    const below = layers[i - 1]
+    const below = drawn[i - 1]
     if (layer.type !== 'adjustment' && below && below.type !== 'adjustment' && below.matte !== 'none') return
     if (!isActive(layer, currentTime)) return
     if (layer.type === 'adjustment') {
@@ -349,7 +375,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
       if (hasAdjustment(l)) adjust(ctx, l, currentTime, scale)
       return
     }
-    const source = layer.matte !== 'none' && layers[i + 1]?.type !== 'adjustment' ? layers[i + 1] : undefined
+    const source = layer.matte !== 'none' && drawn[i + 1]?.type !== 'adjustment' ? drawn[i + 1] : undefined
     if (source) paintMatted(ctx, layer, source, layers, currentTime, scale, motionBlur)
     else paint(ctx, layer, layers, currentTime, scale, motionBlur)
   })
@@ -357,7 +383,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.globalCompositeOperation = 'destination-over'
     // camera shake shifts the finished frame; the oversized backdrop fills the strip it uncovers
-    const base = layers[0]
+    const base = drawn[0]
     if (base?.backdrop && base.matte === 'none' && isActive(base, currentTime))
       paint(ctx, base, layers, currentTime, scale, false, 'destination-over')
     ctx.globalCompositeOperation = 'destination-over'

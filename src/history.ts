@@ -62,7 +62,7 @@ export const undo = () => step(true)
 export const redo = () => step(false)
 
 /** Start a fresh history, e.g. after loading a project. */
-export const replaceProject = (patch: Parameters<typeof silently>[0]) => silently({ ...patch, past: [], future: [] })
+export const replaceProject = (patch: Parameters<typeof silently>[0]) => silently({ ...patch, drawing: null, past: [], future: [] })
 
 /** Re-attach an image everywhere that layer appears, so undo can't unlink it. */
 export function relink(id: string, img: HTMLImageElement) {

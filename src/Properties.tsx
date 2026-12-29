@@ -64,7 +64,17 @@ export default function Properties() {
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
         <CurveEditor />
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-1 px-3 py-2 disabled:opacity-50">
-          {layer.type === 'adjustment' ? (
+          {layer.type === 'camera' ? (
+            <>
+              <p className="text-neutral-500">Moves the view of the whole scene. 3D layers with Z depth shift with parallax.</p>
+              {([['panX', 'Pan X', undefined, undefined], ['panY', 'Pan Y', undefined, undefined], ['zoom', 'Zoom %', 10, 800], ['tilt', 'Tilt °', -180, 180]] as const).map(([prop, label, min, max]) => (
+                <div key={prop} className="flex items-center gap-2">
+                  <Stopwatch id={layer.id} label={label} props={[prop]} />
+                  <div className="flex-1"><Num label={label} value={layer[prop]} min={min} max={max} onChange={(v) => set({ [prop]: v })} /></div>
+                </div>
+              ))}
+            </>
+          ) : layer.type === 'adjustment' ? (
             <>
               <p className="text-neutral-500">Effects here apply to every layer below this one.</p>
               <div className="flex items-center gap-2">
@@ -115,7 +125,7 @@ export default function Properties() {
             </>
           )}
           <h3 className="pt-1 font-semibold">Appearance</h3>
-          {layer.type !== 'image' && !((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill) && (
+          {layer.type !== 'image' && !((layer.type === 'path' || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
             <>
               <div className="flex gap-1">
                 {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient']] as const).map(([fillType, label]) => (
@@ -163,16 +173,24 @@ export default function Properties() {
               <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
             </select>
           </label>
-          {(layer.type === 'rect' || layer.type === 'circle') && (
+          {(layer.type === 'rect' || layer.type === 'circle' || layer.type === 'path') && (
             <>
+              {layer.type === 'path' ? (
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={layer.smooth} onChange={(e) => set({ smooth: e.target.checked })} /> Smooth curve
+                </label>
+              ) : (
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={layer.stroke} onChange={(e) => set({ stroke: e.target.checked })} /> Stroke &amp; Trim Paths
               </label>
-              {layer.stroke && (
+              )}
+              {(layer.stroke || layer.type === 'path') && (
                 <>
+                  {layer.type !== 'path' && (
                   <label className="flex items-center gap-2">
                     <input type="checkbox" checked={layer.strokeFill} onChange={(e) => set({ strokeFill: e.target.checked })} /> Keep fill
                   </label>
+                  )}
                   <label className="flex items-center gap-2">
                     <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Stroke color</span>
                     <input type="color" value={layer.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} className="h-6 w-full bg-transparent" />
@@ -192,6 +210,7 @@ export default function Properties() {
             </>
           )}
           </>)}
+          {layer.type !== 'camera' && (<>
           <h3 className="pt-1 font-semibold">Effects</h3>
           {([['brightness', 'Brightness', 200, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
             <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
@@ -238,6 +257,7 @@ export default function Properties() {
               <span className="w-12 text-right tabular-nums">{layer[name]} {unit}</span>
             </label>
           ))}
+          </>)}
         </fieldset>
       </>)}
     </aside>

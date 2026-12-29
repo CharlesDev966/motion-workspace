@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Wind, Zap, Image, Music, Square, Type } from 'lucide-react'
+import { Camera, Circle, Download, FolderOpen, Redo2, Save, Spline, Undo2, Video, Wind, Zap, Image, Music, Square, Type } from 'lucide-react'
 import { useStore, type LayerType } from './store'
 import { redo, undo } from './history'
 import { loadProject, saveProject } from './project'
@@ -23,6 +23,7 @@ const tools: [LayerType, string, typeof Square][] = [
 
 export default function App() {
   const add = useStore((s) => s.add)
+  const drawing = useStore((s) => !!s.drawing)
   const canUndo = useStore((s) => s.past.length > 0)
   const canRedo = useStore((s) => s.future.length > 0)
   const previewScale = useStore((s) => s.previewScale)
@@ -48,6 +49,13 @@ export default function App() {
         ))}
         <button onClick={() => add('adjustment')} className="rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
           Add Adjustment Layer
+        </button>
+        <button onClick={() => useStore.getState().togglePathTool()} aria-pressed={drawing}
+          className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a] aria-pressed:border-sky-500 aria-pressed:text-sky-400">
+          <Spline size={14} /> Add Path
+        </button>
+        <button onClick={() => add('camera')} className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
+          <Video size={14} /> Add Camera
         </button>
         {([['Add Image', 'image/*', Image, importImage], ['Add Audio', 'audio/*', Music, importAudio]] as const).map(([label, accept, Icon, load]) => (
           <label key={label} className="flex cursor-pointer items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a] focus-within:border-sky-500">

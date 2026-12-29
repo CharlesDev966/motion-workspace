@@ -1,10 +1,10 @@
-import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind, Box, SlidersHorizontal } from 'lucide-react'
+import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind, Box, SlidersHorizontal, Spline, Video } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
 import { isDescendant } from './transform'
 import { useStore, type Matte } from './store'
 
-const icons = { rect: Square, circle: Circle, text: Type, image: Image, adjustment: SlidersHorizontal }
+const icons = { rect: Square, circle: Circle, text: Type, image: Image, adjustment: SlidersHorizontal, path: Spline, camera: Video }
 
 const pick = 'min-w-0 rounded border border-[#2a2a2a] bg-[#121212] text-neutral-300 disabled:opacity-40'
 
@@ -12,6 +12,7 @@ export default function Layers() {
   const { layers, selectedId, select, update, remove, move, duplicate, setParent } = useStore(useShallow((s) => ({
     layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, setParent: s.setParent, move: s.move,
   })))
+  const drawn = layers.filter((l) => l.type !== 'camera')
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Layers</h2>
@@ -44,14 +45,14 @@ export default function Layers() {
                   }} />
                 </label>
               )}
-              {(layers[layers.indexOf(l) - 1]?.matte ?? 'none') !== 'none' && <span title="Matte for the layer below" className="text-[10px] text-sky-400">matte</span>}
-              {l.type !== 'adjustment' && (
+              {l.type !== 'camera' && (drawn[drawn.indexOf(l) - 1]?.matte ?? 'none') !== 'none' && <span title="Matte for the layer below" className="text-[10px] text-sky-400">matte</span>}
+              {l.type !== 'adjustment' && l.type !== 'camera' && (
                 <button aria-label="Toggle motion blur" aria-pressed={l.motionBlur} title="Motion blur" disabled={l.locked}
                   onClick={(e) => { e.stopPropagation(); update(l.id, { motionBlur: !l.motionBlur }) }}>
                   <Wind size={14} className={l.motionBlur ? 'text-sky-400' : 'text-neutral-600'} />
                 </button>
               )}
-              {l.type !== 'adjustment' && (
+              {l.type !== 'adjustment' && l.type !== 'camera' && (
                 <button aria-label="Toggle 3D layer" aria-pressed={l.threeD} title="3D layer" disabled={l.locked}
                   onClick={(e) => { e.stopPropagation(); update(l.id, { threeD: !l.threeD }) }}>
                   <Box size={14} className={l.threeD ? 'text-sky-400' : 'text-neutral-600'} />
@@ -63,13 +64,13 @@ export default function Layers() {
               <button aria-label="Delete layer" className="hover:text-red-400" onClick={(e) => { e.stopPropagation(); remove(l.id) }}>
                 <Trash2 size={14} />
               </button>
-              {l.type !== 'adjustment' && (
+              {l.type !== 'adjustment' && l.type !== 'camera' && (
                 <div className="grid basis-full grid-cols-2 gap-1 text-[11px]" onClick={(e) => e.stopPropagation()}>
                   <select aria-label="Parent" title="Parent" value={l.parentId} disabled={l.locked} onChange={(e) => setParent(l.id, e.target.value)} className={pick}>
                     <option value="">No parent</option>
-                    {layers.filter((p) => !isDescendant(layers, p.id, l.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {drawn.filter((p) => !isDescendant(layers, p.id, l.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  <select aria-label="Track Matte" title="Track Matte" value={l.matte} disabled={l.locked || layers.at(-1)?.id === l.id}
+                  <select aria-label="Track Matte" title="Track Matte" value={l.matte} disabled={l.locked || drawn.at(-1)?.id === l.id}
                     onChange={(e) => update(l.id, { matte: e.target.value as Matte })} className={pick}>
                     <option value="none">No matte</option><option value="alpha">Alpha Matte Above</option><option value="inverted">Alpha Inverted Above</option>
                   </select>
