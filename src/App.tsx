@@ -52,7 +52,7 @@ export default function App() {
         </button>
         <button onClick={() => useStore.getState().togglePathTool()} aria-pressed={drawing}
           className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a] aria-pressed:border-sky-500 aria-pressed:text-sky-400">
-          <Spline size={14} /> Add Path
+          <Spline size={14} /> Pen Tool
         </button>
         <button onClick={() => add('camera')} className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
           <Video size={14} /> Add Camera

@@ -27,6 +27,8 @@ export interface Layer {
   repScale: number; repRotate: number; repRadius: number; repStart: number; repFalloff: number
   react: boolean; reactTarget: 'scale' | 'glow' | 'bounce'; reactAmount: number
   children?: Layer[] // group layers: the pre-composed layers, bottom to top
+  closed: boolean // path layers
+  speed: number // group layers: playback speed, percent
   ribs: number // horizontal fluted-glass bars over a mesh; 0 is off
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
@@ -61,7 +63,7 @@ export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && 
 interface State {
   drawing: Point[] | null // clicked points while the path tool is on
   togglePathTool: () => void
-  finishPath: () => void
+  finishPath: (closed?: boolean) => void
   width: number
   height: number
   setParent: (id: string, parentId: string) => void
@@ -125,7 +127,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000', group: '#000000' }[type],
-      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], effects: [], repeat: false, repMode: 'linear', repCopies: 6, repX: 60, repY: 40, repScale: 0, repRotate: 0, repRadius: 300, repStart: 0, repFalloff: 50, react: false, reactTarget: 'scale', reactAmount: 100, ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
+      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], effects: [], closed: false, speed: 100, repeat: false, repMode: 'linear', repCopies: 6, repX: 60, repY: 40, repScale: 0, repRotate: 0, repRadius: 300, repStart: 0, repFalloff: 50, react: false, reactTarget: 'scale', reactAmount: 100, ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
@@ -136,10 +138,10 @@ export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
   drawing: null,
   togglePathTool: () => set((s) => ({ drawing: s.drawing ? null : [], isPlaying: false, selectedId: null, selectedKey: null })),
-  finishPath: () => {
+  finishPath: (closed = false) => {
     const points = get().drawing
     set({ drawing: null })
-    if (points && points.length > 1) get().add('path', { ...pathBox(points), stroke: true, strokeFill: false })
+    if (points && points.length > 1) get().add('path', { ...pathBox(points), closed, stroke: true, strokeFill: closed, ...(closed && { fill: '#ff8a4c' }) })
   },
   previewScale: 1,
   motionBlur: true,

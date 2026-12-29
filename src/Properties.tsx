@@ -4,6 +4,7 @@ import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
 import { TEXT_ANIMS, type AnimBy } from './textAnim'
+import { applyRamp, RAMPS } from './speed'
 import MotionControls from './MotionControls'
 import EffectsRack from './EffectsRack'
 import GradientEditor, { Range } from './GradientEditor'
@@ -133,7 +134,7 @@ export default function Properties() {
             </>
           )}
           <h3 className="pt-1 font-semibold">Appearance</h3>
-          {layer.type !== 'image' && layer.type !== 'group' && !((layer.type === 'path' || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
+          {layer.type !== 'image' && layer.type !== 'group' && !(((layer.type === 'path' && !(layer.closed && layer.strokeFill)) || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
             <>
               <div className="flex gap-1">
                 {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient'], ['mesh', 'Mesh']] as const)
@@ -239,7 +240,7 @@ export default function Properties() {
               )}
               {(layer.stroke || layer.type === 'path') && (
                 <>
-                  {layer.type !== 'path' && (
+                  {(layer.type !== 'path' || layer.closed) && (
                   <label className="flex items-center gap-2">
                     <input type="checkbox" checked={layer.strokeFill} onChange={(e) => set({ strokeFill: e.target.checked })} /> Keep fill
                   </label>
@@ -263,6 +264,17 @@ export default function Properties() {
             </>
           )}
           </>)}
+          {layer.type === 'group' && (
+            <>
+              <h3 className="pt-1 font-semibold">Time Remap</h3>
+              <Slide id={layer.id} prop="speed" label="Playback Speed" value={layer.speed} min={25} max={400} unit="%" onChange={(speed) => set({ speed })} />
+              <div className="flex flex-wrap gap-1">
+                {RAMPS.map(([ramp, label]) => (
+                  <button key={ramp} type="button" className="rounded border border-[#2a2a2a] px-1.5 py-0.5 hover:bg-[#2a2a2a]" onClick={() => applyRamp(layer.id, ramp)}>{label}</button>
+                ))}
+              </div>
+            </>
+          )}
           <MotionControls layer={layer} set={set} row={(prop, label, min, max, unit) => (
             <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} min={min} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
           )} />

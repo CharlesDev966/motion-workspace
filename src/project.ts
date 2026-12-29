@@ -36,7 +36,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
     if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && key !== 'effects' && key !== 'children' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
   if (Array.isArray(raw.points))
-    layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
+    layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y, hx: Number.isFinite(p.hx) ? p.hx : 0, hy: Number.isFinite(p.hy) ? p.hy : 0 }))
   // a bad colour string would make the canvas throw, so these are checked one by one
   if (!isColor(layer.baseColor)) layer.baseColor = '#000000'
   if (Array.isArray(raw.blobs))

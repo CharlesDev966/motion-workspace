@@ -1,6 +1,6 @@
 import type { Layer } from './store'
 
-export interface Point { x: number; y: number }
+export interface Point { x: number; y: number; hx?: number; hy?: number } // hx, hy: outgoing bezier handle, mirrored for incoming
 export const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
 
 export function rotate(p: Point, deg: number): Point {

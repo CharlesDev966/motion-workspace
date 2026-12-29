@@ -16,7 +16,7 @@ function timecode(t: number, fps: number) {
 }
 
 const names = { x: 'Position X', y: 'Position Y', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity', blur: 'Blur', shadowBlur: 'Shadow blur', gradientAngle: 'Gradient angle',
-  trimStart: 'Trim start', trimEnd: 'Trim end', trimOffset: 'Trim offset', repCopies: 'Copies', repX: 'Offset X', repY: 'Offset Y', repScale: 'Scale step', repRotate: 'Rotation step', repRadius: 'Radius', repStart: 'Start angle', repFalloff: 'Opacity falloff', brightness: 'Brightness', contrast: 'Contrast', saturation: 'Saturation', hue: 'Hue rotate', rotateX: 'Rotate X', rotateY: 'Rotate Y', z: 'Z depth',
+  trimStart: 'Trim start', trimEnd: 'Trim end', trimOffset: 'Trim offset', speed: 'Playback speed', repCopies: 'Copies', repX: 'Offset X', repY: 'Offset Y', repScale: 'Scale step', repRotate: 'Rotation step', repRadius: 'Radius', repStart: 'Start angle', repFalloff: 'Opacity falloff', brightness: 'Brightness', contrast: 'Contrast', saturation: 'Saturation', hue: 'Hue rotate', rotateX: 'Rotate X', rotateY: 'Rotate Y', z: 'Z depth',
   maskScale: 'Iris size', panX: 'Pan X', panY: 'Pan Y', zoom: 'Zoom', tilt: 'Tilt' }
 
 function SelectedKey() {

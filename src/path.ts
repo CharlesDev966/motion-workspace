@@ -4,7 +4,16 @@ const MIN_BOX = 40 // keeps a flat underline easy to click
 const STEPS = 24 // samples per curved segment
 
 /** The line to draw: the points themselves, or a Catmull-Rom curve through them sampled into short segments. */
-export function trace(points: Point[], smooth: boolean): Point[] {
+export function trace(points: Point[], smooth: boolean, closed = false): Point[] {
+  if (closed && points.length > 2) points = [...points, points[0]]
+  if (points.some((p) => p.hx || p.hy)) return [points[0], ...points.slice(1).flatMap((d, i) => {
+    const a = points[i], c1 = { x: a.x + (a.hx ?? 0), y: a.y + (a.hy ?? 0) }, c2 = { x: d.x - (d.hx ?? 0), y: d.y - (d.hy ?? 0) }
+    return Array.from({ length: STEPS }, (_, s) => {
+      const t = (s + 1) / STEPS, u = 1 - t
+      const at = (k: 'x' | 'y') => u ** 3 * a[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t ** 3 * d[k]
+      return { x: at('x'), y: at('y') }
+    })
+  })]
   if (!smooth || points.length < 3) return points
   const out = [points[0]]
   for (let i = 0; i < points.length - 1; i++) {
@@ -21,9 +30,9 @@ export function trace(points: Point[], smooth: boolean): Point[] {
 
 /** Layer box for clicked points. Points are stored as fractions of it, so resizing the layer scales the path. */
 export function pathBox(points: Point[]) {
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y)
+  const curve = trace(points, false), xs = curve.map((p) => p.x), ys = curve.map((p) => p.y) // curves can bulge past anchors
   const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2
   const width = Math.max(MIN_BOX, Math.max(...xs) - Math.min(...xs))
   const height = Math.max(MIN_BOX, Math.max(...ys) - Math.min(...ys))
-  return { x, y, width, height, points: points.map((p) => ({ x: (p.x - x) / width, y: (p.y - y) / height })) }
+  return { x, y, width, height, points: points.map((p) => ({ x: (p.x - x) / width, y: (p.y - y) / height, hx: (p.hx ?? 0) / width, hy: (p.hy ?? 0) / height })) }
 }

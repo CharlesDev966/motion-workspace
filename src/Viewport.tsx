@@ -36,6 +36,7 @@ export default function Viewport() {
   const drag = useRef<Drag | null>(null)
   const drawing = useStore((s) => !!s.drawing)
   const guides = useRef<Guide[]>([])
+  const pulling = useRef<{ index: number; start: Point } | null>(null)
   const bending = useRef<{ layer: string; key: string; mid: Point } | null>(null)
   const redraw = useRef(() => {})
   const hover = useRef<Point | null>(null) // pointer, while drawing a path
@@ -80,13 +81,21 @@ export default function Viewport() {
       if (drawing) {
         const camera = activeCamera(layers, currentTime), u = unit()
         const placed = drawing.map((p) => project(camera, p, width, height))
-        const line = hover.current && placed.length ? [...placed, hover.current] : placed
+        const anchors = drawing.map((p, i) => {
+          const h = project(camera, { x: p.x + (p.hx ?? 0), y: p.y + (p.hy ?? 0) }, width, height)
+          return { ...placed[i], hx: h.x - placed[i].x, hy: h.y - placed[i].y }
+        })
+        const line = hover.current && anchors.length ? [...anchors, hover.current] : anchors
         ctx.strokeStyle = '#3ea6ff'
         ctx.fillStyle = '#fff'
         ctx.lineWidth = 2 * u
         ctx.beginPath()
         trace(line, false).forEach((p) => ctx.lineTo(p.x, p.y))
         ctx.stroke()
+        for (const a of anchors) if (a.hx || a.hy) {
+          ctx.beginPath(); ctx.moveTo(a.x - a.hx, a.y - a.hy); ctx.lineTo(a.x + a.hx, a.y + a.hy); ctx.stroke()
+          for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(a.x + s * a.hx, a.y + s * a.hy, 2.5 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+        }
         for (const p of placed) { ctx.beginPath(); ctx.arc(p.x, p.y, 4 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
         return
       }
@@ -121,7 +130,12 @@ export default function Viewport() {
     // capture phase, so these keys don't also delete layers or press the focused button while drawing
     const onKey = (e: KeyboardEvent) => {
       const { drawing, finishPath, togglePathTool } = useStore.getState()
-      if (!drawing || document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open]')) return
+      if (!drawing) {
+        const typing = (e.target as HTMLElement).closest('input, textarea, select')
+        if (e.key.toLowerCase() === 'p' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !useStore.getState().selectedId) togglePathTool()
+        return
+      }
       const back = e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')
       if (e.key !== 'Enter' && e.key !== 'Escape' && !back) return
       e.preventDefault()
@@ -164,9 +178,15 @@ export default function Viewport() {
     if (drawing) {
       const camera = activeCamera(all, now), last = drawing.at(-1)
       const shown = last && project(camera, last, w, h_)
+      const first = drawing.length > 2 && project(camera, drawing[0], w, h_)
+      if (first && Math.hypot(p.x - first.x, p.y - first.y) <= 9 * unit()) return useStore.getState().finishPath(true)
       // the second press of a double-click lands on the first, so it adds nothing
       if (!shown || Math.hypot(p.x - shown.x, p.y - shown.y) > 6 * unit())
+      {
         useStore.setState({ drawing: [...drawing, unproject(camera, p, w, h_)] })
+        pulling.current = { index: drawing.length, start: p }
+        canvas.current!.setPointerCapture(e.pointerId)
+      }
       return
     }
     const { selectedId: id, layers: list } = useStore.getState()
@@ -195,6 +215,14 @@ export default function Viewport() {
   const moveTo = (e: PointerEvent) => {
     let p = point(e)
     const d = drag.current
+    const pull = pulling.current, path = useStore.getState().drawing
+    if (pull && path && Math.hypot(p.x - pull.start.x, p.y - pull.start.y) > 4 * unit()) {
+      const { layers, currentTime, width, height } = useStore.getState()
+      const q = unproject(activeCamera(layers, currentTime), p, width, height)
+      hover.current = null
+      return useStore.setState({ drawing: path.map((a, i) => (i === pull.index ? { ...a, hx: q.x - a.x, hy: q.y - a.y } : a)) })
+    }
+    if (pull) return
     const bend = bending.current
     if (bend) {
       const { layers, currentTime, width, height } = useStore.getState()
@@ -258,7 +286,7 @@ export default function Viewport() {
       <div ref={box} className="relative h-full w-full overflow-hidden">
         <canvas ref={canvas}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 touch-none ring-1 ring-[#2a2a2a]"
-          onPointerDown={down} onPointerMove={moveTo} onPointerUp={(e) => { bending.current = null; end() }} onPointerCancel={(e) => { bending.current = null; end() }} onDoubleClick={() => useStore.getState().finishPath()}
+          onPointerDown={down} onPointerMove={moveTo} onPointerUp={(e) => { bending.current = pulling.current = null; end() }} onPointerCancel={(e) => { bending.current = pulling.current = null; end() }} onDoubleClick={() => useStore.getState().finishPath()}
           onPointerLeave={() => { hover.current = null; redraw.current() }} />
         {drawing && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-3 py-1">

@@ -1,4 +1,5 @@
 import { applyEffects, releaseEffects } from './effects'
+import { remapTime } from './speed'
 import { eachCopy, pulse } from './motion'
 import { drawText } from './textAnim'
 import { nearestWeight } from './fonts'
@@ -75,7 +76,7 @@ function strokeShape(ctx: CanvasRenderingContext2D, l: Layer) {
   const span = trimSpan(l)
   if (span <= 0) return
   const w = l.width / 2, h = l.height / 2
-  const line = l.type === 'path' ? trace(l.points.map((p) => ({ x: p.x * l.width, y: p.y * l.height })), l.smooth) : null
+  const line = l.type === 'path' ? trace(l.points.map((p) => ({ x: p.x * l.width, y: p.y * l.height, hx: (p.hx ?? 0) * l.width, hy: (p.hy ?? 0) * l.height })), l.smooth, l.closed) : null
   if (line && line.length < 2) return
   // ellipse circumference by Ramanujan's approximation (exact for circles)
   const length = line ? line.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0), 0)
@@ -169,7 +170,16 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     else ctx.clip()
   }
   const fill = !l.stroke || l.strokeFill
-  if (l.type === 'path') strokeShape(ctx, l)
+  if (l.type === 'path') {
+    const filled = l.closed && l.strokeFill
+    if (filled) {
+      ctx.beginPath()
+      trace(l.points.map((p) => ({ x: p.x * l.width, y: p.y * l.height, hx: (p.hx ?? 0) * l.width, hy: (p.hy ?? 0) * l.height })), l.smooth, true).forEach((p) => ctx.lineTo(p.x, p.y))
+      ctx.fill()
+    }
+    // a second draw would intersect an alpha matte
+    if (!(op === 'destination-in' && filled)) strokeShape(ctx, l)
+  }
   else if (isShape(l)) {
     // under a camera the backdrop is painted far past its box, so no move can reveal an edge
     const grow = view && l.backdrop && l.mask === 'none' ? 40 : 1
@@ -319,7 +329,7 @@ function compose(l: Layer, time: number, scale: number) {
   ;[scratch, isolated] = nested // the outer passes may be mid-way through their own buffers
   groupCanvas ??= new OffscreenCanvas(outer.width, outer.height)
   if (groupCanvas.width !== outer.width || groupCanvas.height !== outer.height) Object.assign(groupCanvas, { width: outer.width, height: outer.height })
-  renderCanvas(groupCanvas.getContext('2d') as unknown as CanvasRenderingContext2D, l.children ?? [], time, '', scale, false, draft, perspective, outer.final)
+  renderCanvas(groupCanvas.getContext('2d') as unknown as CanvasRenderingContext2D, l.children ?? [], remapTime(l, time), '', scale, false, draft, perspective, outer.final)
   nested = [scratch, isolated]
   ;[scratch, isolated] = held
   frame = outer
