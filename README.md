@@ -19,6 +19,9 @@ npm run dev
 - Effects: blur, drop shadow/glow and blend modes.
 - Duplicate a layer with the copy icon or Ctrl/Cmd+D.
 - **Preview: Half** renders the editor at 960x540 to save memory; export stays 1920x1080.
+- Undo: Ctrl/Cmd+Z. Redo: Ctrl+Y or Cmd+Shift+Z. 25 steps.
+- Mask a layer as a circle, rounded rectangle or star.
+- Save/Load Project uses `.json`. Images and audio are not embedded; re-pick them with **Relink File**.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.

@@ -5,6 +5,19 @@ const easeOut = (p: number) => 1 - (1 - p) ** 3
 const easeOutBack = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
 const progress = (t: number, seconds: number) => Math.min(1, Math.max(0, t / seconds))
 
+/** Clip to a shape centred on the layer and sized to its bounds. */
+function clipMask(ctx: CanvasRenderingContext2D, mask: Layer['mask'], w: number, h: number) {
+  if (mask === 'none') return
+  ctx.beginPath()
+  if (mask === 'circle') ctx.arc(0, 0, Math.min(w, h) / 2, 0, Math.PI * 2)
+  else if (mask === 'rounded') ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.15)
+  else for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 0.22 : 0.5
+    ctx.lineTo(Math.cos(angle) * w * r, Math.sin(angle) * h * r)
+  }
+  ctx.clip()
+}
+
 /** Pure drawing: output depends only on the arguments. */
 export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1) {
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
@@ -49,6 +62,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
       ctx.shadowOffsetX = l.shadowX * scale
       ctx.shadowOffsetY = l.shadowY * scale
     }
+    clipMask(ctx, l.mask, l.width, l.height)
     if (l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
     else if (l.type === 'circle') {
       ctx.beginPath()

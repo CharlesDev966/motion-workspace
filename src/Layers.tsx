@@ -1,5 +1,6 @@
 import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { importImage } from './media'
 import { useStore } from './store'
 
 const icons = { rect: Square, circle: Circle, text: Type, image: Image }
@@ -31,6 +32,15 @@ export default function Layers() {
               </button>
               <Icon size={13} />
               <button className="flex-1 truncate text-left">{l.name}</button>
+              {l.type === 'image' && !l.img && (
+                <label onClick={(e) => e.stopPropagation()} className="cursor-pointer rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">
+                  Relink File
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) void importImage(file, l.id)
+                  }} />
+                </label>
+              )}
               <button aria-label="Duplicate layer" title="Duplicate (Ctrl+D)" className="hover:text-sky-400" onClick={(e) => { e.stopPropagation(); duplicate(l.id) }}>
                 <Copy size={14} />
               </button>

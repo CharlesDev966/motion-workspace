@@ -7,7 +7,7 @@ export function useAudio() {
     const el = new Audio()
     const sync = () => {
       const { audio, currentTime, isPlaying } = useStore.getState()
-      if (!audio) {
+      if (!audio?.url) {
         if (el.src) { el.pause(); el.removeAttribute('src'); el.load() }
         return
       }

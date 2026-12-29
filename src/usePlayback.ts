@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { redo, undo } from './history'
 import { useStore } from './store'
 
 export function togglePlay() {
@@ -26,6 +27,14 @@ export function usePlayback() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
+      const key = e.key.toLowerCase()
+      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+        e.preventDefault()
+        ;(document.activeElement as HTMLElement | null)?.blur() // drop any half-typed value
+        if (key === 'y' || e.shiftKey) redo()
+        else undo()
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
         e.preventDefault() // stops the browser's bookmark shortcut
         const { selectedId, duplicate } = useStore.getState()

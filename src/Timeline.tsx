@@ -3,6 +3,7 @@ import { Pause, Play, SkipBack } from 'lucide-react'
 import { useStore, type KeyRef, type Layer } from './store'
 import { PROPS, type Keyframe } from './animate'
 import { togglePlay, usePlayback } from './usePlayback'
+import { importAudio } from './media'
 import { useAudio } from './useAudio'
 
 const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399' }
@@ -156,6 +157,15 @@ function AudioTrack() {
     <div className="grid h-7 shrink-0 grid-cols-[240px_1fr] border-t border-[#2a2a2a] pr-3">
       <div className="flex items-center gap-2 px-3">
         <span className="flex-1 truncate">{audio.name}</span>
+        {!audio.url && (
+          <label className="cursor-pointer rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">
+            Relink File
+            <input type="file" accept="audio/*" className="sr-only" onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void importAudio(file)
+            }} />
+          </label>
+        )}
         <button aria-label="Remove audio" className="hover:text-red-400" onClick={() => useStore.getState().setAudio(null)}>✕</button>
       </div>
       <svg viewBox="0 0 150 20" preserveAspectRatio="none" className="h-full w-full fill-teal-400/70">

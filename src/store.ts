@@ -4,6 +4,7 @@ import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, t
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
 export interface Audio_ { name: string; url: string; peaks: number[] }
+export type Mask = 'none' | 'circle' | 'rounded' | 'star'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type LayerType = 'rect' | 'circle' | 'text' | 'image'
@@ -17,6 +18,7 @@ export interface Layer {
   keyframes: Keyframes
   img?: HTMLImageElement
   textAnim: TextAnim
+  mask: Mask
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
@@ -24,6 +26,8 @@ export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  past: Layer[][]
+  future: Layer[][]
   previewScale: 1 | 0.5
   togglePreview: () => void
   duplicate: (id: string) => void
@@ -45,7 +49,7 @@ interface State {
   isPlaying: boolean
   setTime: (t: number) => void
   setPlaying: (p: boolean) => void
-  add: (type: LayerType) => void
+  add: (type: LayerType, extra?: Partial<Layer>) => void
   update: (id: string, patch: Partial<Layer>) => void
   remove: (id: string) => void
   move: (fromId: string, toId: string) => void
@@ -68,8 +72,21 @@ const editKeys = (layers: Layer[], ref: KeyRef, fn: (keys: Keyframe[]) => Keyfra
   layers.map((l) => l.id !== ref.layerId || l.locked ? l
     : { ...l, keyframes: { ...l.keyframes, [ref.prop]: fn(l.keyframes[ref.prop] ?? []) } })
 
+export function makeLayer(type: LayerType): Layer {
+  return {
+    id: crypto.randomUUID(), type, name: 'Layer',
+      x: COMP.width / 2, y: COMP.height / 2,
+      width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
+      height: type === 'text' ? 120 : 300,
+      scale: 1, rotation: 0, opacity: 1,
+      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', blur: 0, blend: 'normal',
+      shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
+  }
+}
+
 export const useStore = create<State>()((set, get) => ({
-  audio: null,
+  audio: null, past: [], future: [],
   previewScale: 1,
   togglePreview: () => set((s) => ({ previewScale: s.previewScale === 1 ? 0.5 : 1 })),
   duplicate: (id) => set((s) => {
@@ -84,13 +101,12 @@ export const useStore = create<State>()((set, get) => ({
     return { layers: s.layers.toSpliced(index + 1, 0, copy), selectedId: copy.id, selectedKey: null }
   }),
   setAudio: (audio) => set((s) => {
-    if (s.audio) URL.revokeObjectURL(s.audio.url)
+    if (s.audio?.url) URL.revokeObjectURL(s.audio.url)
     return { audio }
   }),
   addImage: (img, name) => {
-    get().add('image')
     const k = Math.min(1, 1280 / img.naturalWidth, 720 / img.naturalHeight)
-    get().update(get().selectedId!, { img, name, width: img.naturalWidth * k, height: img.naturalHeight * k })
+    get().add('image', { img, name, width: img.naturalWidth * k, height: img.naturalHeight * k })
   },
   duration: 10, fps: 30, isPlaying: false,
   setTime: (t) => set((s) => ({ currentTime: Math.min(s.duration - 1 / s.fps, Math.max(0, t)) })),
@@ -140,19 +156,14 @@ export const useStore = create<State>()((set, get) => ({
       ? { ...k, easing: EASINGS[(EASINGS.indexOf(k.easing) + 1) % EASINGS.length] } : k)),
   })),
   layers: [], selectedId: null, currentTime: 0,
-  add: (type) => set((s) => {
+  add: (type, extra) => set((s) => {
     const n = s.layers.filter((l) => l.type === type).length + 1
     const offset = (s.layers.length % 8) * 40
     const layer: Layer = {
-      id: crypto.randomUUID(), type,
+      ...makeLayer(type),
       name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }[type]} ${n}`,
-      x: COMP.width / 2 + offset, y: COMP.height / 2 + offset,
-      width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
-      height: type === 'text' ? 120 : 300,
-      scale: 1, rotation: 0, opacity: 1,
-      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {}, textAnim: 'none', blur: 0, blend: 'normal',
-      shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
+      x: COMP.width / 2 + offset, y: COMP.height / 2 + offset, outPoint: s.duration,
+      ...extra,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
   }),
@@ -169,9 +180,6 @@ export const useStore = create<State>()((set, get) => ({
     }),
   })),
   remove: (id) => set((s) => {
-    const img = s.layers.find((l) => l.id === id)?.img
-    // a duplicate may still be using the same image
-    if (img && !s.layers.some((l) => l.id !== id && l.img === img)) URL.revokeObjectURL(img.src)
     return {
     layers: s.layers.filter((l) => l.id !== id),
     selectedId: s.selectedId === id ? null : s.selectedId,

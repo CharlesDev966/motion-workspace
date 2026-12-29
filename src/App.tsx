@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
-import { Circle, Download, Image, Music, Square, Type } from 'lucide-react'
+import { Circle, Download, FolderOpen, Redo2, Save, Undo2, Image, Music, Square, Type } from 'lucide-react'
 import { COMP, useStore, type LayerType } from './store'
+import { redo, undo } from './history'
+import { loadProject, saveProject } from './project'
 import Layers from './Layers'
 import Viewport from './Viewport'
 import Properties from './Properties'
@@ -15,6 +17,8 @@ const tools: [LayerType, string, typeof Square][] = [
 
 export default function App() {
   const add = useStore((s) => s.add)
+  const canUndo = useStore((s) => s.past.length > 0)
+  const canRedo = useStore((s) => s.future.length > 0)
   const previewScale = useStore((s) => s.previewScale)
   const [exporting, setExporting] = useState(false)
   const closeExport = useCallback(() => setExporting(false), [])
@@ -27,7 +31,7 @@ export default function App() {
   const duration = useStore((s) => s.duration)
   return (
     <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)_30vh]">
-      <header className="col-span-3 flex items-center gap-2 border-b border-[#2a2a2a] bg-[#1e1e1e] px-3 py-2">
+      <header className="col-span-3 flex flex-wrap items-center gap-2 border-b border-[#2a2a2a] bg-[#1e1e1e] px-3 py-2">
         {tools.map(([type, label, Icon]) => (
           <button key={type} onClick={() => add(type)}
             className="flex items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
@@ -44,6 +48,20 @@ export default function App() {
             }} />
           </label>
         ))}
+        {([['Undo (Ctrl+Z)', Undo2, undo, !canUndo], ['Redo (Ctrl+Y)', Redo2, redo, !canRedo], ['Save Project', Save, saveProject, false]] as const).map(([label, Icon, run, off]) => (
+          <button key={label} aria-label={label} title={label} onClick={run} disabled={off}
+            className="rounded border border-[#2a2a2a] p-2 hover:bg-[#2a2a2a] disabled:opacity-35">
+            <Icon size={14} />
+          </button>
+        ))}
+        <label title="Load Project" className="cursor-pointer rounded border border-[#2a2a2a] p-2 hover:bg-[#2a2a2a] focus-within:border-sky-500">
+          <FolderOpen size={14} />
+          <input type="file" accept=".json,application/json" aria-label="Load Project" className="sr-only" onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void loadProject(file)
+          }} />
+        </label>
         <p className="ml-auto text-neutral-400">
           Composition: {COMP.width}x{COMP.height}, {fps}fps, {duration}s
         </p>

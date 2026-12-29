@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
-import { useStore, type Blend, type TextAnim } from './store'
+import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
@@ -84,6 +84,13 @@ export default function Properties() {
               </label>
             </>
           )}
+          <label className="flex items-center gap-2">
+            <span className="w-20 text-neutral-400">Mask</span>
+            <select className={input} value={layer.mask} onChange={(e) => set({ mask: e.target.value as Mask })}>
+              <option value="none">None</option><option value="circle">Circle</option>
+              <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
+            </select>
+          </label>
           <h3 className="pt-3 font-semibold">Effects</h3>
           <div className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Blur" props={['blur']} />

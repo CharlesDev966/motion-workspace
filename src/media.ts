@@ -1,12 +1,14 @@
+import { relink } from './history'
 import { useStore } from './store'
 
-export async function importImage(file: File) {
+export async function importImage(file: File, relinkId?: string) {
   const url = URL.createObjectURL(file)
   const img = new Image()
   img.src = url
   try {
     await img.decode()
-    useStore.getState().addImage(img, file.name)
+    if (relinkId) relink(relinkId, img)
+    else useStore.getState().addImage(img, file.name)
   } catch {
     URL.revokeObjectURL(url)
     alert('That image could not be loaded.')
