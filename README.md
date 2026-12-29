@@ -34,6 +34,8 @@ npm run dev
 - The project auto-saves in this browser; reopen the app to restore it. Images and audio need **Relink File**.
 - **Wiggle** shakes a layer without keyframes.
 - **Adjustment layers** apply blur, glow, blend mode and wiggle to everything below them.
+- Rectangles and circles have **Stroke & Trim Paths** for loading rings and animated borders.
+- Brightness, contrast, saturation and hue are under Effects, including on adjustment layers.
 - The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 

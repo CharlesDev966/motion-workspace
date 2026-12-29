@@ -23,6 +23,9 @@ export interface Layer {
   mask: Mask
   motionBlur: boolean
   wiggle: boolean; wiggleFreq: number; wiggleAmp: number
+  stroke: boolean; strokeFill: boolean; strokeColor: string; strokeWidth: number; lineCap: 'butt' | 'round'
+  trimStart: number; trimEnd: number; trimOffset: number // percent, percent, degrees
+  brightness: number; contrast: number; saturation: number; hue: number // percent ×3, degrees
   matte: Matte // uses the layer directly above as its matte
   fillType: 'solid' | 'gradient'
   fill2: string; gradientAngle: number
@@ -93,7 +96,9 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none',
+      stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
+      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }

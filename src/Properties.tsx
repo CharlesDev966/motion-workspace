@@ -35,6 +35,22 @@ function Stopwatch({ id, label, props }: { id: string; label: string; props: Pro
   )
 }
 
+/** Keyframeable slider row. */
+function Slide({ id, prop, label, value, max, unit, onChange }: {
+  id: string; prop: Prop; label: string; value: number; max: number; unit: string; onChange: (v: number) => void
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Stopwatch id={id} label={label} props={[prop]} />
+      <label className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="w-16 text-neutral-400">{label}</span>
+        <input type="range" className="min-w-0 flex-1 accent-sky-500" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <span className="w-10 text-right tabular-nums">{Math.round(value)}{unit}</span>
+      </label>
+    </div>
+  )
+}
+
 export default function Properties() {
   const base = useStore((s) => s.layers.find((l) => l.id === s.selectedId))
   const time = useStore((s) => s.currentTime)
@@ -124,8 +140,39 @@ export default function Properties() {
               <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
             </select>
           </label>
+          {(layer.type === 'rect' || layer.type === 'circle') && (
+            <>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={layer.stroke} onChange={(e) => set({ stroke: e.target.checked })} /> Stroke &amp; Trim Paths
+              </label>
+              {layer.stroke && (
+                <>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={layer.strokeFill} onChange={(e) => set({ strokeFill: e.target.checked })} /> Keep fill
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <span className="w-20 text-neutral-400">Stroke color</span>
+                    <input type="color" value={layer.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} className="h-7 w-full bg-transparent" />
+                  </label>
+                  <Num label="Width px" value={layer.strokeWidth} min={1} max={40} onChange={(strokeWidth) => set({ strokeWidth })} />
+                  <label className="flex items-center gap-2">
+                    <span className="w-20 text-neutral-400">Line cap</span>
+                    <select className={input} value={layer.lineCap} onChange={(e) => set({ lineCap: e.target.value as 'butt' | 'round' })}>
+                      <option value="butt">butt</option><option value="round">round</option>
+                    </select>
+                  </label>
+                  <Slide id={layer.id} prop="trimStart" label="Start" value={layer.trimStart} max={100} unit="%" onChange={(trimStart) => set({ trimStart })} />
+                  <Slide id={layer.id} prop="trimEnd" label="End" value={layer.trimEnd} max={100} unit="%" onChange={(trimEnd) => set({ trimEnd })} />
+                  <Slide id={layer.id} prop="trimOffset" label="Offset" value={layer.trimOffset} max={360} unit="°" onChange={(trimOffset) => set({ trimOffset })} />
+                </>
+              )}
+            </>
+          )}
           </>)}
           <h3 className="pt-3 font-semibold">Effects</h3>
+          {([['brightness', 'Brightness', 200, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
+            <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
+          ))}
           <div className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Blur" props={['blur']} />
             <label className="flex min-w-0 flex-1 items-center gap-2">

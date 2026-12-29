@@ -28,6 +28,43 @@ function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: num
   return g
 }
 
+/** Canvas filter for blur and colour grading; default values are left out so they cost nothing. */
+function filterFor(l: Layer, scale: number) {
+  const parts = [
+    l.blur > 0 && `blur(${l.blur * scale}px)`,
+    l.brightness !== 100 && `brightness(${l.brightness}%)`,
+    l.contrast !== 100 && `contrast(${l.contrast}%)`,
+    l.saturation !== 100 && `saturate(${l.saturation}%)`,
+    l.hue % 360 !== 0 && `hue-rotate(${l.hue}deg)`,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' ') : 'none'
+}
+
+const isShape = (l: Layer) => l.type === 'rect' || l.type === 'circle'
+const trimSpan = (l: Layer) => Math.abs(l.trimEnd - l.trimStart) / 100
+
+/** Outline of a rectangle or ellipse, dashed so only the trimmed part shows. */
+function strokeShape(ctx: CanvasRenderingContext2D, l: Layer) {
+  const span = trimSpan(l)
+  if (span <= 0) return
+  const w = l.width / 2, h = l.height / 2
+  // ellipse circumference by Ramanujan's approximation (exact for circles)
+  const length = l.type === 'circle'
+    ? Math.PI * (3 * (w + h) - Math.sqrt((3 * w + h) * (w + 3 * h)))
+    : 2 * (l.width + l.height)
+  ctx.beginPath()
+  if (l.type === 'circle') ctx.ellipse(0, 0, w, h, 0, -Math.PI / 2, Math.PI * 1.5) // starts at 12 o'clock
+  else ctx.rect(-w, -h, l.width, l.height) // starts top left, clockwise
+  if (span < 1) {
+    ctx.setLineDash([span * length, (1 - span) * length])
+    ctx.lineDashOffset = -(Math.min(l.trimStart, l.trimEnd) / 100 + l.trimOffset / 360) * length
+  }
+  ctx.strokeStyle = l.strokeColor
+  ctx.lineWidth = l.strokeWidth
+  ctx.lineCap = l.lineCap
+  ctx.stroke()
+}
+
 const SHUTTER = 0.015 // seconds of movement that motion blur covers
 const GHOSTS = 3
 
@@ -51,7 +88,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   }
   ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width, l.height) : l.fill
   ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
-  if (l.blur > 0) ctx.filter = `blur(${l.blur * scale}px)`
+  ctx.filter = filterFor(l, scale)
   if (l.shadow && !matte) {
     ctx.shadowColor = l.shadowColor
     ctx.shadowBlur = l.shadowBlur * scale
@@ -64,11 +101,16 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     if (op === 'destination-in') ctx.fill()
     else ctx.clip()
   }
-  if (l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
-  else if (l.type === 'circle') {
-    ctx.beginPath()
-    ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
-    ctx.fill()
+  const fill = !l.stroke || l.strokeFill
+  if (isShape(l)) {
+    if (fill && l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
+    else if (fill) {
+      ctx.beginPath()
+      ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // a second draw would intersect an alpha matte, so a filled matte uses its fill alone
+    if (l.stroke && !(op === 'destination-in' && fill)) strokeShape(ctx, l)
   } else if (l.type === 'image') {
     if (l.img) ctx.drawImage(l.img, -l.width / 2, -l.height / 2, l.width, l.height)
   } else {
@@ -122,7 +164,7 @@ function getScratch({ width, height }: { width: number; height: number }) {
   return buffer
 }
 
-const hasAdjustment = (l: Layer) => l.blur > 0 || l.shadow || l.blend !== 'normal' || l.wiggle
+const hasAdjustment = (l: Layer) => filterFor(l, 1) !== 'none' || l.shadow || l.blend !== 'normal' || l.wiggle
 
 /** Re-draw everything composited so far through the adjustment layer's effects. */
 function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number) {
@@ -134,7 +176,7 @@ function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: nu
   if (l.blend === 'normal' && l.opacity >= 1) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.globalAlpha = l.opacity
   ctx.globalCompositeOperation = l.blend === 'normal' ? 'source-over' : l.blend
-  if (l.blur > 0) ctx.filter = `blur(${l.blur * scale}px)`
+  ctx.filter = filterFor(l, scale)
   if (l.shadow) {
     ctx.shadowColor = l.shadowColor
     ctx.shadowBlur = l.shadowBlur * scale
@@ -150,6 +192,7 @@ function hasPixels(l: Layer, time: number) {
   const age = time - l.inPoint
   if (!isActive({ ...l, visible: true }, time) || l.opacity <= 0) return false
   if (l.type === 'image') return !!l.img
+  if (isShape(l)) return !l.stroke || l.strokeFill || trimSpan(l) > 0
   if (l.type !== 'text') return true
   if ((l.textAnim === 'fadeUp' || l.textAnim === 'popScale') && age <= 0) return false
   const chars = [...l.text].length
