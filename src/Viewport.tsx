@@ -29,7 +29,7 @@ export default function Viewport() {
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
     const draw = () => {
-      const { layers, selectedId, currentTime, previewScale, motionBlur, width, height } = useStore.getState()
+      const { layers, selectedId, currentTime, previewScale, motionBlur, draft, width, height } = useStore.getState()
       // fit the composition inside the available space
       const fitScale = Math.min(box.current!.clientWidth / width, box.current!.clientHeight / height)
       el.style.width = `${width * fitScale}px`
@@ -39,7 +39,7 @@ export default function Viewport() {
         el.width = width * previewScale
         el.height = height * previewScale
       }
-      renderCanvas(ctx, layers, currentTime, undefined, previewScale, motionBlur && previewScale === 1)
+      renderCanvas(ctx, layers, currentTime, undefined, previewScale, motionBlur && previewScale === 1, draft)
       for (const g of guides.current) {
         const w = unit(), at = Math.min((g.axis === 'x' ? width : height) - w, Math.max(w, g.at))
         ctx.strokeStyle = g.center ? '#ff2bd6' : '#00e5ff'

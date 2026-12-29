@@ -43,6 +43,8 @@ interface State {
   future: Layer[][]
   previewScale: 1 | 0.5
   togglePreview: () => void
+  draft: boolean // preview only: skip blur and shadows
+  toggleDraft: () => void
   motionBlur: boolean // master switch; a layer also needs its own
   toggleMotionBlur: () => void
   setCurve: (key: KeyRef, bezier: Bezier) => void
@@ -107,6 +109,8 @@ export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
   previewScale: 1,
   motionBlur: true,
+  draft: false,
+  toggleDraft: () => set((s) => ({ draft: !s.draft })),
   toggleMotionBlur: () => set((s) => ({ motionBlur: !s.motionBlur })),
   setCurve: (ref, bezier) => set((s) => {
     const time = s.layers.find((l) => l.id === ref.layerId)?.keyframes[ref.prop]?.find((k) => k.id === ref.id)?.time

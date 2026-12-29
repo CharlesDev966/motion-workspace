@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Wind, Image, Music, Square, Type } from 'lucide-react'
+import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Wind, Zap, Image, Music, Square, Type } from 'lucide-react'
 import { useStore, type LayerType } from './store'
 import { redo, undo } from './history'
 import { loadProject, saveProject } from './project'
@@ -26,6 +26,7 @@ export default function App() {
   const canRedo = useStore((s) => s.future.length > 0)
   const previewScale = useStore((s) => s.previewScale)
   const motionBlur = useStore((s) => s.motionBlur)
+  const draft = useStore((s) => s.draft)
   const [exporting, setExporting] = useState(false)
   const [help, setHelp] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -78,6 +79,11 @@ export default function App() {
         <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always full resolution."
           className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">
           Preview: {previewScale === 1 ? 'Full' : 'Half'}
+        </button>
+        <button onClick={() => useStore.getState().toggleDraft()} aria-pressed={draft}
+          title="Fast draft: hides blur and shadows in the preview. Export and PNG keep them."
+          className={`flex items-center gap-1.5 rounded border px-2 py-1 hover:bg-[#2a2a2a] ${draft ? 'border-amber-400 text-amber-300' : 'border-[#2a2a2a] text-neutral-500'}`}>
+          <Zap size={14} /> Draft
         </button>
         <button onClick={() => useStore.getState().toggleMotionBlur()} aria-pressed={motionBlur}
           title="Motion blur for layers that have it switched on. Hidden in Half preview, kept in export."

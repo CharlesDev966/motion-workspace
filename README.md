@@ -36,6 +36,7 @@ npm run dev
 - **Adjustment layers** apply blur, glow, blend mode and wiggle to everything below them.
 - Rectangles and circles have **Stroke & Trim Paths** for loading rings and animated borders.
 - Brightness, contrast, saturation and hue are under Effects, including on adjustment layers.
+- **Draft** hides blur and drop shadows in the preview to save memory and time. Export and PNG always include them.
 - The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 

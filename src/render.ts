@@ -28,16 +28,19 @@ function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: num
   return g
 }
 
+// set from renderCanvas's argument on every call; only the editor preview ever turns it on
+let draft = false
+
 /** Canvas filter for blur and colour grading; default values are left out so they cost nothing. */
 function filterFor(l: Layer, scale: number) {
   const parts = [
-    l.blur > 0 && `blur(${l.blur * scale}px)`,
+    !draft && l.blur > 0 && `blur(${l.blur * scale}px)`,
     l.brightness !== 100 && `brightness(${l.brightness}%)`,
     l.contrast !== 100 && `contrast(${l.contrast}%)`,
     l.saturation !== 100 && `saturate(${l.saturation}%)`,
     l.hue % 360 !== 0 && `hue-rotate(${l.hue}deg)`,
   ].filter(Boolean)
-  return parts.length ? parts.join(' ') : 'none'
+  return parts.join(' ') // empty when everything is at its default
 }
 
 const isShape = (l: Layer) => l.type === 'rect' || l.type === 'circle'
@@ -88,8 +91,9 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   }
   ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width, l.height) : l.fill
   ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
-  ctx.filter = filterFor(l, scale)
-  if (l.shadow && !matte) {
+  const filter = filterFor(l, scale)
+  if (filter) ctx.filter = filter // left untouched otherwise; restore() resets it
+  if (l.shadow && !matte && !draft) {
     ctx.shadowColor = l.shadowColor
     ctx.shadowBlur = l.shadowBlur * scale
     ctx.shadowOffsetX = l.shadowX * scale
@@ -164,7 +168,7 @@ function getScratch({ width, height }: { width: number; height: number }) {
   return buffer
 }
 
-const hasAdjustment = (l: Layer) => filterFor(l, 1) !== 'none' || l.shadow || l.blend !== 'normal' || l.wiggle
+const hasAdjustment = (l: Layer) => filterFor(l, 1) !== '' || (l.shadow && !draft) || l.blend !== 'normal' || l.wiggle
 
 /** Re-draw everything composited so far through the adjustment layer's effects. */
 function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number) {
@@ -176,8 +180,9 @@ function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: nu
   if (l.blend === 'normal' && l.opacity >= 1) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.globalAlpha = l.opacity
   ctx.globalCompositeOperation = l.blend === 'normal' ? 'source-over' : l.blend
-  ctx.filter = filterFor(l, scale)
-  if (l.shadow) {
+  const filter = filterFor(l, scale)
+  if (filter) ctx.filter = filter // left untouched otherwise; restore() resets it
+  if (l.shadow && !draft) {
     ctx.shadowColor = l.shadowColor
     ctx.shadowBlur = l.shadowBlur * scale
     ctx.shadowOffsetX = l.shadowX * scale
@@ -215,7 +220,8 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
 }
 
 /** Pure drawing: output depends only on the arguments. */
-export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false) {
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false, fastDraft = false) {
+  draft = fastDraft
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   const W = ctx.canvas.width / scale, H = ctx.canvas.height / scale
