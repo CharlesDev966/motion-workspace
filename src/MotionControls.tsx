@@ -10,7 +10,7 @@ export default function MotionControls({ layer, set, row }: { layer: Layer; set:
   const camera = layer.type === 'camera'
   return (
     <>
-      {['rect', 'circle', 'path', 'text', 'image'].includes(layer.type) && (
+      {['rect', 'circle', 'path', 'text', 'image', 'group'].includes(layer.type) && (
         <>
           <label className="flex items-center gap-2 pt-1 font-semibold">
             <input type="checkbox" checked={layer.repeat} onChange={(e) => set({ repeat: e.target.checked })} /> Repeater

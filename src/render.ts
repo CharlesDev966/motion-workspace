@@ -209,6 +209,8 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     }
     // a second draw would intersect an alpha matte, so a filled matte uses its fill alone
     if (l.stroke && !(op === 'destination-in' && fill)) strokeShape(ctx, l)
+  } else if (l.type === 'group') {
+    if (groupCanvas) ctx.drawImage(groupCanvas, -l.width / 2, -l.height / 2, l.width, l.height)
   } else if (l.type === 'image') {
     if (l.img) ctx.drawImage(l.img, -l.width / 2, -l.height / 2, l.width, l.height)
   } else {
@@ -307,10 +309,27 @@ const isMoving = (a: Layer, b: Layer, time: number) =>
   || (a.type === 'text' && ((a.textAnim === 'fadeUp' && time - a.inPoint < 1) || (a.textAnim === 'popScale' && time - a.inPoint < 0.6)))
 
 /** A layer at currentTime, with its motion-blur ghosts underneath. */
+let frame = { width: 0, height: 0, final: false }
+let groupCanvas: OffscreenCanvas | null = null
+let nested: [OffscreenCanvas | null, OffscreenCanvas | null] = [null, null]
+
+/** Composite a group's children onto the one group canvas, ready to be drawn like an image. */
+function compose(l: Layer, time: number, scale: number) {
+  const outer = { ...frame }, held: typeof nested = [scratch, isolated]
+  ;[scratch, isolated] = nested // the outer passes may be mid-way through their own buffers
+  groupCanvas ??= new OffscreenCanvas(outer.width, outer.height)
+  if (groupCanvas.width !== outer.width || groupCanvas.height !== outer.height) Object.assign(groupCanvas, { width: outer.width, height: outer.height })
+  renderCanvas(groupCanvas.getContext('2d') as unknown as CanvasRenderingContext2D, l.children ?? [], time, '', scale, false, draft, perspective, outer.final)
+  nested = [scratch, isolated]
+  ;[scratch, isolated] = held
+  frame = outer
+}
+
 function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], currentTime: number, scale: number, motionBlur: boolean, op?: GlobalCompositeOperation) {
   const l = pulse(worldState(layer, layers, currentTime), currentTime)
   const before = Math.max(l.inPoint, currentTime - SHUTTER)
   const camera = activeCamera(layers, currentTime)
+  if (l.type === 'group') compose(l, currentTime, scale)
   if (motionBlur && l.motionBlur && before < currentTime
     && (isMoving(l, worldState(layer, layers, before), currentTime) || cameraMoved(camera, activeCamera(layers, before)))) {
     for (let i = GHOSTS; i > 0; i--) { // oldest first, sharp layer drawn last
@@ -326,6 +345,9 @@ let scratch: OffscreenCanvas | null = null
 export function releaseScratch() {
   releaseMesh()
   releaseEffects()
+  for (const c of [groupCanvas, ...nested]) if (c) c.width = c.height = 0
+  groupCanvas = null
+  nested = [null, null]
   if (isolated) isolated.width = isolated.height = 0
   isolated = null
   if (scratch) scratch.width = scratch.height = 0
@@ -399,6 +421,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
   paint(buffer, layer, layers, time, scale, motionBlur, 'source-over')
   // the content is already down, so the matte cuts it with the destination-* form of source-in/out
   const matte = worldState(source, layers, time)
+  if (matte.type === 'group') compose(matte, time, scale)
   if (hasPixels(matte, time)) drawLayer(buffer, matte, time, scale, 1, layer.matte === 'alpha' ? 'destination-in' : 'destination-out', activeCamera(layers, time))
   else if (layer.matte === 'alpha') return
   ctx.save()
@@ -415,12 +438,13 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   const W = ctx.canvas.width / scale, H = ctx.canvas.height / scale
+  frame = { width: ctx.canvas.width, height: ctx.canvas.height, final }
   ctx.clearRect(0, 0, W, H)
   const paintBackground = () => {
     if (background) { // solid colour for export
       ctx.fillStyle = background
       ctx.fillRect(0, 0, W, H)
-    } else { // editor checkerboard
+    } else if (background !== '') { // editor checkerboard; '' stays transparent for groups
       for (let y = 0; y < H; y += 40)
         for (let x = 0; x < W; x += 40) {
           ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'

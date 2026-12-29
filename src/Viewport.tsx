@@ -1,3 +1,4 @@
+import { drawMotionPath, segments, setBend } from './motionPath'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { isActive, useStore, type Layer } from './store'
 import { parentFrame, toLocalPoint, worldState } from './transform'
@@ -35,6 +36,7 @@ export default function Viewport() {
   const drag = useRef<Drag | null>(null)
   const drawing = useStore((s) => !!s.drawing)
   const guides = useRef<Guide[]>([])
+  const bending = useRef<{ layer: string; key: string; mid: Point } | null>(null)
   const redraw = useRef(() => {})
   const hover = useRef<Point | null>(null) // pointer, while drawing a path
   /** composition pixels per screen pixel */
@@ -57,6 +59,14 @@ export default function Viewport() {
         el.height = height * previewScale
       }
       renderCanvas(ctx, layers, currentTime, undefined, previewScale, motionBlur && previewScale === 1, draft, perspective)
+      const picked = layers.find((l) => l.id === selectedId)
+      if (picked && !picked.parentId && !picked.threeD && !useStore.getState().isPlaying) {
+        const camera = activeCamera(layers, currentTime)
+        ctx.save()
+        ctx.setTransform(previewScale, 0, 0, previewScale, 0, 0)
+        drawMotionPath(ctx, picked, (p) => project(camera, p, width, height), width / (el.getBoundingClientRect().width || width))
+        ctx.restore()
+      }
       for (const g of guides.current) {
         const w = unit(), at = Math.min((g.axis === 'x' ? width : height) - w, Math.max(w, g.at))
         ctx.strokeStyle = g.center ? '#ff2bd6' : '#00e5ff'
@@ -150,14 +160,25 @@ export default function Viewport() {
   const down = (e: PointerEvent) => {
     useStore.getState().setPlaying(false)
     const p = point(e)
-    const { drawing, layers: all, currentTime: now, width: w, height: h } = useStore.getState()
+    const { drawing, layers: all, currentTime: now, width: w, height: h_ } = useStore.getState()
     if (drawing) {
       const camera = activeCamera(all, now), last = drawing.at(-1)
-      const shown = last && project(camera, last, w, h)
+      const shown = last && project(camera, last, w, h_)
       // the second press of a double-click lands on the first, so it adds nothing
       if (!shown || Math.hypot(p.x - shown.x, p.y - shown.y) > 6 * unit())
-        useStore.setState({ drawing: [...drawing, unproject(camera, p, w, h)] })
+        useStore.setState({ drawing: [...drawing, unproject(camera, p, w, h_)] })
       return
+    }
+    const { selectedId: id, layers: list } = useStore.getState()
+    const picked = list.find((l) => l.id === id)
+    if (picked && !picked.parentId && !picked.threeD && !picked.locked) {
+      const camera = activeCamera(list, now)
+      const seg = segments(picked).find((s) => { const at = project(camera, s.handle, w, h_); return Math.hypot(p.x - at.x, p.y - at.y) <= 9 * unit() })
+      if (seg) {
+        bending.current = { layer: picked.id, key: seg.a.id, mid: seg.mid }
+        canvas.current!.setPointerCapture(e.pointerId)
+        return
+      }
     }
     let next = handleAt(p)
     if (!next) {
@@ -174,6 +195,12 @@ export default function Viewport() {
   const moveTo = (e: PointerEvent) => {
     let p = point(e)
     const d = drag.current
+    const bend = bending.current
+    if (bend) {
+      const { layers, currentTime, width, height } = useStore.getState()
+      const q = unproject(activeCamera(layers, currentTime), p, width, height)
+      return setBend(bend.layer, bend.key, [q.x - bend.mid.x, q.y - bend.mid.y])
+    }
     if (useStore.getState().drawing) {
       hover.current = p
       canvas.current!.style.cursor = 'crosshair'
@@ -231,7 +258,7 @@ export default function Viewport() {
       <div ref={box} className="relative h-full w-full overflow-hidden">
         <canvas ref={canvas}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 touch-none ring-1 ring-[#2a2a2a]"
-          onPointerDown={down} onPointerMove={moveTo} onPointerUp={end} onPointerCancel={end} onDoubleClick={() => useStore.getState().finishPath()}
+          onPointerDown={down} onPointerMove={moveTo} onPointerUp={(e) => { bending.current = null; end() }} onPointerCancel={(e) => { bending.current = null; end() }} onDoubleClick={() => useStore.getState().finishPath()}
           onPointerLeave={() => { hover.current = null; redraw.current() }} />
         {drawing && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-3 py-1">

@@ -133,7 +133,7 @@ export default function Properties() {
             </>
           )}
           <h3 className="pt-1 font-semibold">Appearance</h3>
-          {layer.type !== 'image' && !((layer.type === 'path' || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
+          {layer.type !== 'image' && layer.type !== 'group' && !((layer.type === 'path' || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
             <>
               <div className="flex gap-1">
                 {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient'], ['mesh', 'Mesh']] as const)

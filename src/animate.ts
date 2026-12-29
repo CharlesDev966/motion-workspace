@@ -9,7 +9,7 @@ export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]
 export type Bezier = [x1: number, y1: number, x2: number, y2: number]
 /** bezier, when set, overrides the named easing. */
-export interface Keyframe { id: string; time: number; value: number; easing: Easing; bezier?: Bezier }
+export interface Keyframe { id: string; time: number; value: number; easing: Easing; bezier?: Bezier; bend?: [number, number] }
 export type Keyframes = Partial<Record<Prop, Keyframe[]>>
 
 // cubic-bezier control points [x1, y1, x2, y2], as in CSS
@@ -45,6 +45,18 @@ export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer 
   for (const prop of PROPS) {
     const keys = layer.keyframes[prop]
     if (keys?.length) state[prop] = valueAt(keys, currentTime)
+  }
+  // spatial curve: x keyframes carry how far the middle of each segment is pulled off the straight line
+  const xs = layer.keyframes.x, ys = layer.keyframes.y
+  if (xs && ys) for (let i = 1; i < xs.length; i++) {
+    const a = xs[i - 1], b = xs[i]
+    if (!a.bend || currentTime <= a.time || currentTime >= b.time) continue
+    const ya = ys.find((k) => Math.abs(k.time - a.time) < 0.001)
+    if (!ya || !ys.some((k) => Math.abs(k.time - b.time) < 0.001)) continue
+    const linear = (currentTime - a.time) / (b.time - a.time)
+    const p = cubicBezier(a.bezier ?? curves[a.easing], linear), q = cubicBezier(ya.bezier ?? curves[ya.easing], linear)
+    state.x += 4 * p * (1 - p) * a.bend[0]
+    state.y += 4 * q * (1 - q) * a.bend[1]
   }
   // overshoot curves may pass the end values; keep results drawable
   state.opacity = Math.min(1, Math.max(0, state.opacity))

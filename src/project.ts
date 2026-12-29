@@ -8,12 +8,14 @@ import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
 
 /** Project as JSON. Media files are not embedded, only their layers' settings and names. */
+const strip = ({ img: _img, children, ...layer }: Layer): object => ({ ...layer, ...(children && { children: children.map(strip) }) })
+
 export function serializeProject() {
   const { layers, width, height, fps, duration, audio, motionBlur, perspective } = useStore.getState()
   return JSON.stringify({
     app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur, perspective },
     audio: audio && { name: audio.name },
-    layers: layers.map(({ img: _img, ...layer }) => layer),
+    layers: layers.map(strip),
   })
 }
 
@@ -25,13 +27,13 @@ export function saveProject() {
 
 /** Keep only values whose type matches the default, so a bad file can't crash the editor. */
 function readLayer(raw: Record<string, unknown>): Layer {
-  if (!['rect', 'circle', 'text', 'image', 'adjustment', 'path', 'camera'].includes(raw?.type as string)) throw new Error('Unknown layer type')
+  if (!['rect', 'circle', 'text', 'image', 'adjustment', 'path', 'camera', 'group'].includes(raw?.type as string)) throw new Error('Unknown layer type')
   const layer = makeLayer(raw.type as Layer['type'])
   if (typeof raw.id === 'string') layer.id = raw.id
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
-    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && key !== 'effects' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
+    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && key !== 'effects' && key !== 'children' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
   if (Array.isArray(raw.points))
     layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
@@ -52,6 +54,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
     ? { animDuration: 1.5, cursor: false } : { animBy: 'line', animDuration: layer.textAnim === 'popScale' ? 0.6 : 1 })
   layer.animDuration = Math.min(4, Math.max(0.2, layer.animDuration))
   layer.effects = readEffects(raw.effects)
+  if (layer.type === 'group') layer.children = Array.isArray(raw.children) ? raw.children.filter((c) => c?.type !== 'group').map(readLayer) : []
   layer.ribs = Math.min(60, Math.max(0, layer.ribs))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {

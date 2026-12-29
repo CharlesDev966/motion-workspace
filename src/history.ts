@@ -19,7 +19,7 @@ function signature(a: Layer[], b: Layer[]) {
 /** Free an image's object URL once neither the project nor the history uses it. */
 function releaseImages() {
   const { layers, past, future } = useStore.getState()
-  const used = new Set([layers, ...past, ...future].flat().map((l) => l.img))
+  const used = new Set([layers, ...past, ...future].flat().flatMap((l) => [l, ...(l.children ?? [])]).map((l) => l.img))
   for (const img of used) if (img) images.add(img) // includes history-only images
   for (const img of images) if (!used.has(img)) { URL.revokeObjectURL(img.src); images.delete(img) }
 }
@@ -84,14 +84,14 @@ export function setComposition(w: number, h: number, duration: number) {
   const s = useStore.getState()
   const { width, height } = cleanSize(w, h)
   const dx = (width - s.width) / 2, dy = (height - s.height) / 2
-  const fix = (list: Layer[]) => list.map((l) => {
+  const fix = (list: Layer[]): Layer[] => list.map((l) => {
     const move = l.parentId ? { x: 0, y: 0 } : { x: dx, y: dy } // children follow their parent
     const keyframes = { ...l.keyframes }
     for (const axis of ['x', 'y'] as const)
       if (keyframes[axis]) keyframes[axis] = keyframes[axis]!.map((k) => ({ ...k, value: k.value + move[axis] }))
     const outPoint = l.outPoint >= s.duration ? duration : Math.min(l.outPoint, duration)
     const size = l.backdrop && { width: width * BLEED, height: height * BLEED }
-    return { ...l, ...size, x: l.x + move.x, y: l.y + move.y, keyframes, outPoint, inPoint: Math.min(l.inPoint, outPoint - 1 / s.fps) }
+    return { ...l, ...size, ...(l.children && { children: fix(l.children) }), x: l.x + move.x, y: l.y + move.y, keyframes, outPoint, inPoint: Math.min(l.inPoint, outPoint - 1 / s.fps) }
   })
   silently({
     width, height, duration, isPlaying: false, currentTime: Math.min(s.currentTime, duration - 1 / s.fps),
