@@ -4,15 +4,15 @@ import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { getAnimatedLayerState, type Prop } from './animate'
 
-const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
+const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-0.5 focus:border-sky-500 focus:outline-none'
 
-function Num({ label, value, onChange, min, max, step = 1 }: {
-  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number
+function Num({ label, value, onChange, min, max, step = 1, short }: {
+  short?: boolean; label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number
 }) {
   const [draft, setDraft] = useState<string | null>(null) // lets you type "-" or clear the field
   return (
     <label className="flex items-center gap-2">
-      <span className="w-20 text-neutral-400">{label}</span>
+      <span className={`shrink-0 whitespace-nowrap text-neutral-400 ${short ? 'w-3' : 'w-24'}`}>{label}</span>
       <input type="number" className={input} min={min} max={max} step={step}
         value={draft ?? Math.round(value * 100) / 100}
         onBlur={() => setDraft(null)}
@@ -43,7 +43,7 @@ function Slide({ id, prop, label, value, max, unit, onChange }: {
     <div className="flex items-center gap-2">
       <Stopwatch id={id} label={label} props={[prop]} />
       <label className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="w-16 text-neutral-400">{label}</span>
+        <span className="w-16 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
         <input type="range" className="min-w-0 flex-1 accent-sky-500" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
         <span className="w-10 text-right tabular-nums">{Math.round(value)}{unit}</span>
       </label>
@@ -62,7 +62,7 @@ export default function Properties() {
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
         <CurveEditor />
-        <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-2 p-3 disabled:opacity-50">
+        <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-1 px-3 py-2 disabled:opacity-50">
           {layer.type === 'adjustment' ? (
             <>
               <p className="text-neutral-500">Effects here apply to every layer below this one.</p>
@@ -73,13 +73,17 @@ export default function Properties() {
             </>
           ) : (<>
           <h3 className="font-semibold">Transform</h3>
-          <div data-prop="position" className="space-y-2">
+          <div data-prop="position" className="space-y-1">
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
-          <Num label="X" value={layer.x} onChange={(x) => set({ x })} />
-          <Num label="Y" value={layer.y} onChange={(y) => set({ y })} />
+          <div className="grid grid-cols-2 gap-2">
+            <Num short label="X" value={layer.x} onChange={(x) => set({ x })} />
+            <Num short label="Y" value={layer.y} onChange={(y) => set({ y })} />
           </div>
-          <Num label="Width" value={layer.width} min={1} onChange={(width) => set({ width })} />
-          <Num label="Height" value={layer.height} min={1} onChange={(height) => set({ height })} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Num short label="W" value={layer.width} min={1} onChange={(width) => set({ width })} />
+            <Num short label="H" value={layer.height} min={1} onChange={(height) => set({ height })} />
+          </div>
           <div data-prop="scale" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Scale" props={['scale']} />
             <div className="flex-1"><Num label="Scale %" value={layer.scale * 100} min={1} onChange={(v) => set({ scale: v / 100 })} /></div>
@@ -92,21 +96,21 @@ export default function Properties() {
             <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
           </div>
-          <h3 className="pt-3 font-semibold">Appearance</h3>
-          {layer.type !== 'image' && (
+          <h3 className="pt-1 font-semibold">Appearance</h3>
+          {layer.type !== 'image' && !((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill) && (
             <>
               <div className="flex gap-1">
                 {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient']] as const).map(([fillType, label]) => (
                   <button key={fillType} type="button" aria-pressed={layer.fillType === fillType} onClick={() => set({ fillType })}
-                    className="flex-1 rounded border border-[#2a2a2a] py-1 aria-pressed:border-sky-500 aria-pressed:text-sky-400">
+                    className="flex-1 rounded border border-[#2a2a2a] py-0.5 aria-pressed:border-sky-500 aria-pressed:text-sky-400">
                     {label}
                   </button>
                 ))}
               </div>
               {(layer.fillType === 'gradient' ? [['fill', 'Color 1'], ['fill2', 'Color 2']] as const : [['fill', 'Fill color']] as const).map(([name, label]) => (
                 <label key={name} className="flex items-center gap-2">
-                  <span className="w-20 text-neutral-400">{label}</span>
-                  <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-7 w-full bg-transparent" />
+                  <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
+                  <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-6 w-full bg-transparent" />
                 </label>
               ))}
               {layer.fillType === 'gradient' && (
@@ -120,12 +124,12 @@ export default function Properties() {
           {layer.type === 'text' && (
             <>
               <label className="flex items-center gap-2">
-                <span className="w-20 text-neutral-400">Text</span>
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text</span>
                 <input className={input} value={layer.text} onChange={(e) => set({ text: e.target.value })} />
               </label>
               <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => set({ fontSize })} />
               <label className="flex items-center gap-2">
-                <span className="w-20 text-neutral-400">Text Animation</span>
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Animation</span>
                 <select className={input} value={layer.textAnim} onChange={(e) => set({ textAnim: e.target.value as TextAnim })}>
                   <option value="none">None</option><option value="typewriter">Typewriter</option>
                   <option value="fadeUp">Fade Up</option><option value="popScale">Pop Scale</option>
@@ -134,7 +138,7 @@ export default function Properties() {
             </>
           )}
           <label className="flex items-center gap-2">
-            <span className="w-20 text-neutral-400">Mask</span>
+            <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Mask</span>
             <select className={input} value={layer.mask} onChange={(e) => set({ mask: e.target.value as Mask })}>
               <option value="none">None</option><option value="circle">Circle</option>
               <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
@@ -151,12 +155,12 @@ export default function Properties() {
                     <input type="checkbox" checked={layer.strokeFill} onChange={(e) => set({ strokeFill: e.target.checked })} /> Keep fill
                   </label>
                   <label className="flex items-center gap-2">
-                    <span className="w-20 text-neutral-400">Stroke color</span>
-                    <input type="color" value={layer.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} className="h-7 w-full bg-transparent" />
+                    <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Stroke color</span>
+                    <input type="color" value={layer.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} className="h-6 w-full bg-transparent" />
                   </label>
                   <Num label="Width px" value={layer.strokeWidth} min={1} max={40} onChange={(strokeWidth) => set({ strokeWidth })} />
                   <label className="flex items-center gap-2">
-                    <span className="w-20 text-neutral-400">Line cap</span>
+                    <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Line cap</span>
                     <select className={input} value={layer.lineCap} onChange={(e) => set({ lineCap: e.target.value as 'butt' | 'round' })}>
                       <option value="butt">butt</option><option value="round">round</option>
                     </select>
@@ -169,7 +173,7 @@ export default function Properties() {
             </>
           )}
           </>)}
-          <h3 className="pt-3 font-semibold">Effects</h3>
+          <h3 className="pt-1 font-semibold">Effects</h3>
           {([['brightness', 'Brightness', 200, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
             <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
           ))}
@@ -182,7 +186,7 @@ export default function Properties() {
             </label>
           </div>
           <label className="flex items-center gap-2">
-            <span className="w-20 text-neutral-400">Blend mode</span>
+            <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Blend mode</span>
             <select className={input} value={layer.blend} onChange={(e) => set({ blend: e.target.value as Blend })}>
               {['normal', 'multiply', 'screen', 'overlay', 'lighter'].map((b) => <option key={b}>{b}</option>)}
             </select>
@@ -193,8 +197,8 @@ export default function Properties() {
           {layer.shadow && (
             <>
               <label className="flex items-center gap-2">
-                <span className="w-20 text-neutral-400">Color</span>
-                <input type="color" value={layer.shadowColor} onChange={(e) => set({ shadowColor: e.target.value })} className="h-7 w-full bg-transparent" />
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Color</span>
+                <input type="color" value={layer.shadowColor} onChange={(e) => set({ shadowColor: e.target.value })} className="h-6 w-full bg-transparent" />
               </label>
               <div className="flex items-center gap-2">
                 <Stopwatch id={layer.id} label="Shadow blur" props={['shadowBlur']} />
@@ -204,13 +208,13 @@ export default function Properties() {
               <Num label="Y offset" value={layer.shadowY} onChange={(shadowY) => set({ shadowY })} />
             </>
           )}
-          <h3 className="pt-3 font-semibold">Wiggle / Camera Shake</h3>
+          <h3 className="pt-1 font-semibold">Wiggle / Camera Shake</h3>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={layer.wiggle} onChange={(e) => set({ wiggle: e.target.checked })} /> Wiggle
           </label>
           {layer.wiggle && ([['wiggleFreq', 'Frequency', 0.5, 10, 0.5, 'Hz'], ['wiggleAmp', 'Amplitude', 0, 100, 1, 'px']] as const).map(([name, label, min, max, step, unit]) => (
             <label key={name} className="flex items-center gap-2">
-              <span className="w-20 text-neutral-400">{label}</span>
+              <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
               <input type="range" className="min-w-0 flex-1 accent-sky-500" min={min} max={max} step={step} value={layer[name]} onChange={(e) => set({ [name]: Number(e.target.value) })} />
               <span className="w-12 text-right tabular-nums">{layer[name]} {unit}</span>
             </label>
