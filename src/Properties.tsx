@@ -56,6 +56,7 @@ export default function Properties() {
   const time = useStore((s) => s.currentTime)
   const layer = base && getAnimatedLayerState(base, time)
   const update = useStore((s) => s.update)
+  const perspective = useStore((s) => s.perspective)
   const set = (patch: Parameters<typeof update>[1]) => layer && update(layer.id, patch)
   return (
     <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
@@ -96,6 +97,23 @@ export default function Properties() {
             <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
           </div>
+          {layer.threeD && (
+            <>
+              <h3 className="pt-1 font-semibold">3D</h3>
+              {([['rotateX', 'Rotate X°', -85, 85], ['rotateY', 'Rotate Y°', -85, 85], ['z', 'Z Depth', -500, 500]] as const).map(([prop, label, min, max]) => (
+                <div key={prop} className="flex items-center gap-2">
+                  <Stopwatch id={layer.id} label={label} props={[prop]} />
+                  <div className="flex-1"><Num label={label} value={layer[prop]} min={min} max={max} onChange={(v) => set({ [prop]: v })} /></div>
+                </div>
+              ))}
+              <label className="flex items-center gap-2" title="Camera distance, shared by the whole composition">
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Perspective</span>
+                <input type="range" className="min-w-0 flex-1 accent-sky-500" min={400} max={2000} step={10} value={perspective}
+                  onChange={(e) => useStore.setState({ perspective: Number(e.target.value) })} />
+                <span className="w-12 text-right tabular-nums">{perspective}px</span>
+              </label>
+            </>
+          )}
           <h3 className="pt-1 font-semibold">Appearance</h3>
           {layer.type !== 'image' && !((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill) && (
             <>

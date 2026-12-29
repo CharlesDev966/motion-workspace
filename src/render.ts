@@ -1,4 +1,5 @@
 import { getAnimatedLayerState } from './animate'
+import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
 import { isActive, type Layer } from './store'
@@ -30,6 +31,7 @@ function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: num
 
 // set from renderCanvas's argument on every call; only the editor preview ever turns it on
 let draft = false
+let perspective = 1000
 
 /** Canvas filter for blur and colour grading; default values are left out so they cost nothing. */
 function filterFor(l: Layer, scale: number) {
@@ -73,6 +75,14 @@ const GHOSTS = 3
 
 function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha = 1, op?: GlobalCompositeOperation) {
   const matte = op === 'destination-in' || op === 'destination-out'
+  if (is3D(l)) {
+    const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale
+    if (l.rotateX || l.rotateY) return drawTilted(ctx, l, time, scale, alpha, op)
+    // depth alone needs no warping, just a move and a resize
+    const f = depthScale(perspective, l.z)
+    if (!f) return
+    l = { ...l, x: width / 2 + (l.x - width / 2) * f, y: height / 2 + (l.y - height / 2) * f, scale: l.scale * f }
+  }
   ctx.save()
   ctx.translate(l.x, l.y)
   ctx.rotate((l.rotation * Math.PI) / 180)
@@ -133,9 +143,85 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   ctx.restore()
 }
 
+// a tilted layer is drawn flat into `flat`, then bent onto `warped` as a mesh of small triangles
+let flat: OffscreenCanvas | null = null
+let warped: OffscreenCanvas | null = null
+function sized(canvas: OffscreenCanvas | null, width: number, height: number) {
+  canvas ??= new OffscreenCanvas(width, height)
+  // assigning a size also clears, so only clear by hand when it stays the same
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+  const c = canvas.getContext('2d') as unknown as CanvasRenderingContext2D
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, width, height)
+  return [canvas, c] as const
+}
+
+function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha: number, op?: GlobalCompositeOperation) {
+  // half size of the flat picture, with room for strokes, blur and text presets
+  const pad = (l.stroke ? l.strokeWidth : 0) + l.blur * 3 + (l.type === 'text' && l.textAnim === 'fadeUp' ? 80 : 0) + 4
+  const halfW = (l.width / 2) * 1.15 + pad
+  const halfH = (Math.max(l.height, l.type === 'text' ? l.fontSize * 1.4 : 0) / 2) * 1.15 + pad
+  const res = Math.min(l.scale * scale, 1024 / Math.max(halfW, halfH)) // capped to save memory
+  if (res <= 0) return
+  const tw = Math.ceil(halfW * 2 * res), th = Math.ceil(halfH * 2 * res)
+  const [picture, p] = sized(flat, tw, th)
+  flat = picture
+  drawLayer(p, { ...l, threeD: false, x: tw / 2, y: th / 2, rotation: 0, scale: res, opacity: 1, blend: 'normal', shadow: false }, time, scale)
+
+  const [target, t] = sized(warped, ctx.canvas.width, ctx.canvas.height)
+  warped = target
+  const to = projector(l, ctx.canvas.width / scale, ctx.canvas.height / scale, perspective)
+  const cols = l.rotateY ? 14 : 4, rows = l.rotateX ? 14 : 4
+  const grid = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => {
+    const sx = (i / cols) * tw, sy = (j / rows) * th
+    const d = to((sx - tw / 2) / res, (sy - th / 2) / res)
+    return { sx, sy, x: d.x * scale, y: d.y * scale, ok: d.f > 0 }
+  }))
+  type V = (typeof grid)[number][number]
+  const triangle = (a: V, b: V, c: V) => {
+    if (!a.ok || !b.ok || !c.ok) return // behind the camera
+    const ux = b.sx - a.sx, uy = b.sy - a.sy, vx = c.sx - a.sx, vy = c.sy - a.sy
+    const det = ux * vy - vx * uy
+    const m11 = ((b.x - a.x) * vy - (c.x - a.x) * uy) / det, m21 = ((c.x - a.x) * ux - (b.x - a.x) * vx) / det
+    const m12 = ((b.y - a.y) * vy - (c.y - a.y) * uy) / det, m22 = ((c.y - a.y) * ux - (b.y - a.y) * vx) / det
+    const mx = (a.x + b.x + c.x) / 3, my = (a.y + b.y + c.y) / 3
+    t.save()
+    t.beginPath()
+    for (const q of [a, b, c]) { // grown by under a pixel to hide the seams
+      const d = Math.hypot(q.x - mx, q.y - my) || 1
+      t.lineTo(q.x + ((q.x - mx) / d) * 0.8, q.y + ((q.y - my) / d) * 0.8)
+    }
+    t.clip()
+    t.transform(m11, m12, m21, m22, a.x - m11 * a.sx - m21 * a.sy, a.y - m12 * a.sx - m22 * a.sy)
+    t.drawImage(picture, 0, 0)
+    t.restore()
+  }
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i + 1], d = grid[j + 1][i]
+      triangle(a, b, c)
+      triangle(a, c, d)
+    }
+
+  // opacity, blend, shadow and mattes apply once to the finished shape, so seams never double up
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalAlpha = l.opacity * alpha
+  ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
+  if (l.shadow && !draft && op !== 'destination-in' && op !== 'destination-out') {
+    ctx.shadowColor = l.shadowColor
+    ctx.shadowBlur = l.shadowBlur * scale
+    ctx.shadowOffsetX = l.shadowX * scale
+    ctx.shadowOffsetY = l.shadowY * scale
+  }
+  ctx.drawImage(target, 0, 0)
+  ctx.restore()
+}
+
 /** Did the layer move, turn or resize since `b`, or is a moving text preset running? */
 const isMoving = (a: Layer, b: Layer, time: number) =>
   Math.hypot(a.x - b.x, a.y - b.y) > 0.5 || Math.abs(a.rotation - b.rotation) > 0.1 || Math.abs(a.scale - b.scale) > 0.002
+  || (a.threeD && (Math.abs(a.rotateX - b.rotateX) > 0.1 || Math.abs(a.rotateY - b.rotateY) > 0.1 || Math.abs(a.z - b.z) > 0.5))
   || (a.type === 'text' && ((a.textAnim === 'fadeUp' && time - a.inPoint < 1) || (a.textAnim === 'popScale' && time - a.inPoint < 0.6)))
 
 /** A layer at currentTime, with its motion-blur ghosts underneath. */
@@ -156,6 +242,8 @@ let scratch: OffscreenCanvas | null = null
 export function releaseScratch() {
   if (scratch) scratch.width = scratch.height = 0
   scratch = null
+  for (const c of [flat, warped]) if (c) c.width = c.height = 0
+  flat = warped = null
 }
 
 /** The shared scratch canvas, sized like the target and cleared. */
@@ -220,8 +308,9 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
 }
 
 /** Pure drawing: output depends only on the arguments. */
-export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false, fastDraft = false) {
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false, fastDraft = false, cameraDistance = 1000) {
   draft = fastDraft
+  perspective = cameraDistance
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   const W = ctx.canvas.width / scale, H = ctx.canvas.height / scale

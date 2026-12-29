@@ -4,14 +4,14 @@ import { encodeAudio, type EncodedAudio } from './exportAudio'
 import type { Layer } from './store'
 
 interface Options {
-  layers: Layer[]; width: number; height: number; fps: number; duration: number; motionBlur: boolean
+  layers: Layer[]; width: number; height: number; fps: number; duration: number; motionBlur: boolean; perspective: number
   audio?: File
   signal: AbortSignal; onProgress: (ratio: number) => void
 }
 
 export const supportsWebCodecs = () => 'VideoEncoder' in window && 'VideoFrame' in window
 
-export async function exportMp4({ layers, width, height, fps, duration, motionBlur, audio, signal, onProgress }: Options): Promise<{ blob: Blob; silent: boolean }> {
+export async function exportMp4({ layers, width, height, fps, duration, motionBlur, perspective, audio, signal, onProgress }: Options): Promise<{ blob: Blob; silent: boolean }> {
   // H.264 High, then Main, then Baseline (all level 4.0)
   let config: VideoEncoderConfig | undefined
   const level = width * height > 1920 * 1088 ? '33' : fps > 30 ? '2a' : '28'
@@ -56,7 +56,7 @@ export async function exportMp4({ layers, width, height, fps, duration, motionBl
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted()
       if (failure) throw failure
-      renderCanvas(ctx, layers, frame / fps, '#000000', 1, motionBlur)
+      renderCanvas(ctx, layers, frame / fps, '#000000', 1, motionBlur, false, perspective)
       const video = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / fps), duration: Math.round(1e6 / fps) })
       try { encoder.encode(video, { keyFrame: frame % (fps * 2) === 0 }) } finally { video.close() }
       // interleave the audio that belongs up to this frame

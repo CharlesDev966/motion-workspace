@@ -5,9 +5,9 @@ import { makeLayer, useStore, type Layer } from './store'
 
 /** Project as JSON. Media files are not embedded, only their layers' settings and names. */
 export function serializeProject() {
-  const { layers, width, height, fps, duration, audio, motionBlur } = useStore.getState()
+  const { layers, width, height, fps, duration, audio, motionBlur, perspective } = useStore.getState()
   return JSON.stringify({
-    app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur },
+    app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur, perspective },
     audio: audio && { name: audio.name },
     layers: layers.map(({ img: _img, ...layer }) => layer),
   })
@@ -52,6 +52,7 @@ export function applyProject(data: any) {
   replaceProject({
     ...cleanSize(Number(width) || 1920, Number(height) || 1080),
     layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
+    perspective: Math.min(2000, Math.max(400, Number(data.composition?.perspective) || 1000)),
     currentTime: 0, isPlaying: false, motionBlur: data.composition?.motionBlur !== false, selectedId: null, selectedKey: null,
   })
 }

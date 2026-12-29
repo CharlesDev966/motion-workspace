@@ -1,4 +1,4 @@
-import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind, SlidersHorizontal } from 'lucide-react'
+import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind, Box, SlidersHorizontal } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
 import { isDescendant } from './transform'
@@ -49,6 +49,12 @@ export default function Layers() {
                 <button aria-label="Toggle motion blur" aria-pressed={l.motionBlur} title="Motion blur" disabled={l.locked}
                   onClick={(e) => { e.stopPropagation(); update(l.id, { motionBlur: !l.motionBlur }) }}>
                   <Wind size={14} className={l.motionBlur ? 'text-sky-400' : 'text-neutral-600'} />
+                </button>
+              )}
+              {l.type !== 'adjustment' && (
+                <button aria-label="Toggle 3D layer" aria-pressed={l.threeD} title="3D layer" disabled={l.locked}
+                  onClick={(e) => { e.stopPropagation(); update(l.id, { threeD: !l.threeD }) }}>
+                  <Box size={14} className={l.threeD ? 'text-sky-400' : 'text-neutral-600'} />
                 </button>
               )}
               <button aria-label="Duplicate layer" title="Duplicate (Ctrl+D)" className="hover:text-sky-400" onClick={(e) => { e.stopPropagation(); duplicate(l.id) }}>

@@ -29,7 +29,7 @@ export default function AutoSave() {
     // at most one write every 3 seconds, even during continuous editing
     const unsubscribe = useStore.subscribe((s, p) => {
       if (paused.current || timer !== undefined) return
-      if ((['layers', 'width', 'height', 'fps', 'duration', 'motionBlur', 'audio'] as const).some((k) => s[k] !== p[k]))
+      if ((['layers', 'width', 'height', 'fps', 'duration', 'motionBlur', 'perspective', 'audio'] as const).some((k) => s[k] !== p[k]))
         timer = window.setTimeout(save, DELAY)
     })
     const flush = () => { if (timer !== undefined) save() }

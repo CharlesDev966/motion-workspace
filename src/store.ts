@@ -26,6 +26,7 @@ export interface Layer {
   stroke: boolean; strokeFill: boolean; strokeColor: string; strokeWidth: number; lineCap: 'butt' | 'round'
   trimStart: number; trimEnd: number; trimOffset: number // percent, percent, degrees
   brightness: number; contrast: number; saturation: number; hue: number // percent ×3, degrees
+  threeD: boolean; rotateX: number; rotateY: number; z: number
   matte: Matte // uses the layer directly above as its matte
   fillType: 'solid' | 'gradient'
   fill2: string; gradientAngle: number
@@ -43,6 +44,7 @@ interface State {
   future: Layer[][]
   previewScale: 1 | 0.5
   togglePreview: () => void
+  perspective: number // camera distance in px for 3D layers
   draft: boolean // preview only: skip blur and shadows
   toggleDraft: () => void
   motionBlur: boolean // master switch; a layer also needs its own
@@ -98,7 +100,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none',
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
@@ -110,6 +112,7 @@ export const useStore = create<State>()((set, get) => ({
   previewScale: 1,
   motionBlur: true,
   draft: false,
+  perspective: 1000,
   toggleDraft: () => set((s) => ({ draft: !s.draft })),
   toggleMotionBlur: () => set((s) => ({ motionBlur: !s.motionBlur })),
   setCurve: (ref, bezier) => set((s) => {
