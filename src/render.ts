@@ -24,6 +24,14 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     ctx.scale(l.scale, l.scale)
     ctx.globalAlpha = l.opacity
     ctx.fillStyle = l.fill
+    ctx.globalCompositeOperation = l.blend === 'normal' ? 'source-over' : l.blend
+    if (l.blur > 0) ctx.filter = `blur(${l.blur}px)`
+    if (l.shadow) {
+      ctx.shadowColor = l.shadowColor
+      ctx.shadowBlur = l.shadowBlur
+      ctx.shadowOffsetX = l.shadowX
+      ctx.shadowOffsetY = l.shadowY
+    }
     if (l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
     else if (l.type === 'circle') {
       ctx.beginPath()

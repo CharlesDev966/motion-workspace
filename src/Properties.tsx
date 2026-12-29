@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
-import { useStore } from './store'
+import { useStore, type Blend } from './store'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
@@ -75,6 +75,34 @@ export default function Properties() {
                 <input className={input} value={layer.text} onChange={(e) => set({ text: e.target.value })} />
               </label>
               <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => set({ fontSize })} />
+            </>
+          )}
+          <h3 className="pt-3 font-semibold">Effects</h3>
+          <div className="flex items-center gap-2">
+            <Stopwatch id={layer.id} label="Blur" props={['blur']} />
+            <div className="flex-1"><Num label="Blur px" value={layer.blur} min={0} max={30} onChange={(blur) => set({ blur })} /></div>
+          </div>
+          <label className="flex items-center gap-2">
+            <span className="w-20 text-neutral-400">Blend mode</span>
+            <select className={input} value={layer.blend} onChange={(e) => set({ blend: e.target.value as Blend })}>
+              {['normal', 'multiply', 'screen', 'overlay', 'lighter'].map((b) => <option key={b}>{b}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={layer.shadow} onChange={(e) => set({ shadow: e.target.checked })} /> Drop shadow / glow
+          </label>
+          {layer.shadow && (
+            <>
+              <label className="flex items-center gap-2">
+                <span className="w-20 text-neutral-400">Color</span>
+                <input type="color" value={layer.shadowColor} onChange={(e) => set({ shadowColor: e.target.value })} className="h-7 w-full bg-transparent" />
+              </label>
+              <div className="flex items-center gap-2">
+                <Stopwatch id={layer.id} label="Shadow blur" props={['shadowBlur']} />
+                <div className="flex-1"><Num label="Radius" value={layer.shadowBlur} min={0} max={100} onChange={(shadowBlur) => set({ shadowBlur })} /></div>
+              </div>
+              <Num label="X offset" value={layer.shadowX} onChange={(shadowX) => set({ shadowX })} />
+              <Num label="Y offset" value={layer.shadowY} onChange={(shadowY) => set({ shadowY })} />
             </>
           )}
         </fieldset>

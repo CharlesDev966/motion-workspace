@@ -1,6 +1,6 @@
 import type { Layer } from './store'
 
-export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity'] as const
+export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowBlur'] as const
 export type Prop = (typeof PROPS)[number]
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]

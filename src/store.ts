@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, type Prop } from './animate'
 
+export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type LayerType = 'rect' | 'circle' | 'text'
@@ -12,6 +13,8 @@ export interface Layer {
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
   keyframes: Keyframes
+  blur: number; blend: Blend
+  shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
 export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
@@ -115,7 +118,8 @@ export const useStore = create<State>()((set) => ({
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {},
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {}, blur: 0, blend: 'normal',
+      shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
   }),
