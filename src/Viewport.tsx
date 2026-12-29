@@ -1,3 +1,5 @@
+import MotionSketch from './MotionSketch'
+import { drawSketchTrail, startSketch, useSketch } from './utils/motionSketch'
 import { drawMotionPath, segments, setBend } from './motionPath'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { isActive, useStore, type Layer } from './store'
@@ -149,10 +151,15 @@ export default function Viewport() {
       }
       ctx.beginPath(); ctx.arc(k.x, k.y, 6 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
     }
-    redraw.current = draw
-    const fit = new ResizeObserver(draw)
+    const paint = () => {
+      draw()
+      const { previewScale, width } = useStore.getState()
+      drawSketchTrail(ctx, previewScale, width / (el.getBoundingClientRect().width || width))
+    }
+    redraw.current = paint
+    const fit = new ResizeObserver(paint)
     fit.observe(box.current!)
-    const unsubscribe = useStore.subscribe(draw) // redraws without React re-renders
+    const unsubscribe = useStore.subscribe(paint) // redraws without React re-renders
     // capture phase, so these keys don't also delete layers or press the focused button while drawing
     const onKey = (e: KeyboardEvent) => {
       const { drawing, finishPath, togglePathTool } = useStore.getState()
@@ -198,6 +205,12 @@ export default function Viewport() {
   }
 
   const down = (e: PointerEvent) => {
+    const sketch = useSketch.getState()
+    if (sketch.recording) return
+    if (sketch.armed) {
+      if (e.button === 0) startSketch(canvas.current!, e)
+      return
+    }
     useStore.getState().setPlaying(false)
     const p = point(e)
     const { drawing, layers: all, currentTime: now, width: w, height: h_ } = useStore.getState()
@@ -240,6 +253,11 @@ export default function Viewport() {
   }
 
   const moveTo = (e: PointerEvent) => {
+    const sketch = useSketch.getState()
+    if (sketch.armed || sketch.recording) {
+      canvas.current!.style.cursor = 'crosshair'
+      return
+    }
     let p = point(e)
     const d = drag.current
     const pull = pulling.current, path = useStore.getState().drawing
@@ -310,8 +328,9 @@ export default function Viewport() {
   }
 
   return (
-    <main className="min-h-0 min-w-0 bg-[#121212] p-4">
-      <div ref={box} className="relative h-full w-full overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-col bg-[#121212] p-4">
+      <MotionSketch />
+      <div ref={box} className="relative min-h-0 w-full flex-1 overflow-hidden">
         <canvas ref={canvas}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 touch-none ring-1 ring-[#2a2a2a]"
           onPointerDown={down} onPointerMove={moveTo} onPointerUp={(e) => { bending.current = pulling.current = null; end() }} onPointerCancel={(e) => { bending.current = pulling.current = null; end() }} onDoubleClick={() => useStore.getState().finishPath()}

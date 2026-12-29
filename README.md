@@ -43,6 +43,7 @@ npm run dev
 - **Draft** hides blur and drop shadows in the preview to save memory and time. Export and PNG always include them.
 - The cube icon makes a layer **3D**: Rotate X/Y, Z Depth and a shared Perspective. Stack order, not depth, decides what is in front.
 - The camera button saves the current frame as PNG.
+- **Motion Sketch** (above the canvas): press Record, then drag to record position keyframes live. Esc cancels.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.
