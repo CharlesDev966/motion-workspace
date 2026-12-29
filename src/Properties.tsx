@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
-import { useStore, type Blend } from './store'
+import { useStore, type Blend, type TextAnim } from './store'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
@@ -64,10 +64,10 @@ export default function Properties() {
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
           </div>
           <h3 className="pt-3 font-semibold">Appearance</h3>
-          <label className="flex items-center gap-2">
+          {layer.type !== 'image' && <label className="flex items-center gap-2">
             <span className="w-20 text-neutral-400">Fill color</span>
             <input type="color" value={layer.fill} onChange={(e) => set({ fill: e.target.value })} className="h-7 w-full bg-transparent" />
-          </label>
+          </label>}
           {layer.type === 'text' && (
             <>
               <label className="flex items-center gap-2">
@@ -75,6 +75,13 @@ export default function Properties() {
                 <input className={input} value={layer.text} onChange={(e) => set({ text: e.target.value })} />
               </label>
               <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => set({ fontSize })} />
+              <label className="flex items-center gap-2">
+                <span className="w-20 text-neutral-400">Text Animation</span>
+                <select className={input} value={layer.textAnim} onChange={(e) => set({ textAnim: e.target.value as TextAnim })}>
+                  <option value="none">None</option><option value="typewriter">Typewriter</option>
+                  <option value="fadeUp">Fade Up</option><option value="popScale">Pop Scale</option>
+                </select>
+              </label>
             </>
           )}
           <h3 className="pt-3 font-semibold">Effects</h3>

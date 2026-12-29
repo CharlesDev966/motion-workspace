@@ -3,8 +3,9 @@ import { Pause, Play, SkipBack } from 'lucide-react'
 import { useStore, type KeyRef, type Layer } from './store'
 import { PROPS, type Keyframe } from './animate'
 import { togglePlay, usePlayback } from './usePlayback'
+import { useAudio } from './useAudio'
 
-const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa' }
+const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399' }
 
 function timecode(t: number, fps: number) {
   const f = Math.floor(t * fps + 1e-6), s = Math.floor(f / fps)
@@ -148,7 +149,27 @@ function Playhead() {
   )
 }
 
+function AudioTrack() {
+  const audio = useStore((s) => s.audio)
+  if (!audio) return null
+  return (
+    <div className="grid h-7 shrink-0 grid-cols-[240px_1fr] border-t border-[#2a2a2a] pr-3">
+      <div className="flex items-center gap-2 px-3">
+        <span className="flex-1 truncate">{audio.name}</span>
+        <button aria-label="Remove audio" className="hover:text-red-400" onClick={() => useStore.getState().setAudio(null)}>✕</button>
+      </div>
+      <svg viewBox="0 0 150 20" preserveAspectRatio="none" className="h-full w-full fill-teal-400/70">
+        {audio.peaks.map((p, i) => {
+          const h = Math.max(0.5, Math.min(1, p) * 18)
+          return <rect key={i} x={i + 0.15} y={10 - h / 2} width={0.7} height={h} />
+        })}
+      </svg>
+    </div>
+  )
+}
+
 export default function Timeline() {
+  useAudio()
   usePlayback()
   const layers = useStore((s) => s.layers)
   const selectedId = useStore((s) => s.selectedId)
@@ -182,6 +203,7 @@ export default function Timeline() {
           <div className="pointer-events-none absolute inset-0 z-20"><Playhead /></div>
         </div>
       </div>
+      <AudioTrack />
     </section>
   )
 }

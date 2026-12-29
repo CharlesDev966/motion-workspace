@@ -2,9 +2,11 @@ import { create } from 'zustand'
 import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, type Prop } from './animate'
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
+export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
+export interface Audio_ { name: string; url: string; peaks: number[] }
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
-export type LayerType = 'rect' | 'circle' | 'text'
+export type LayerType = 'rect' | 'circle' | 'text' | 'image'
 export interface Layer {
   id: string; name: string; type: LayerType
   x: number; y: number // centre of the layer
@@ -13,6 +15,8 @@ export interface Layer {
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
   keyframes: Keyframes
+  img?: HTMLImageElement
+  textAnim: TextAnim
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
@@ -20,6 +24,9 @@ export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  audio: Audio_ | null
+  setAudio: (audio: Audio_ | null) => void
+  addImage: (img: HTMLImageElement, name: string) => void
   selectedKey: KeyRef | null
   toggleStopwatch: (layerId: string, props: Prop[]) => void
   selectKey: (key: KeyRef | null) => void
@@ -58,7 +65,17 @@ const editKeys = (layers: Layer[], ref: KeyRef, fn: (keys: Keyframe[]) => Keyfra
   layers.map((l) => l.id !== ref.layerId || l.locked ? l
     : { ...l, keyframes: { ...l.keyframes, [ref.prop]: fn(l.keyframes[ref.prop] ?? []) } })
 
-export const useStore = create<State>()((set) => ({
+export const useStore = create<State>()((set, get) => ({
+  audio: null,
+  setAudio: (audio) => set((s) => {
+    if (s.audio) URL.revokeObjectURL(s.audio.url)
+    return { audio }
+  }),
+  addImage: (img, name) => {
+    get().add('image')
+    const k = Math.min(1, 1280 / img.naturalWidth, 720 / img.naturalHeight)
+    get().update(get().selectedId!, { img, name, width: img.naturalWidth * k, height: img.naturalHeight * k })
+  },
   duration: 10, fps: 30, isPlaying: false,
   setTime: (t) => set((s) => ({ currentTime: Math.min(s.duration - 1 / s.fps, Math.max(0, t)) })),
   setPlaying: (isPlaying) => set((s) => ({
@@ -112,13 +129,13 @@ export const useStore = create<State>()((set) => ({
     const offset = (s.layers.length % 8) * 40
     const layer: Layer = {
       id: crypto.randomUUID(), type,
-      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text' }[type]} ${n}`,
+      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }[type]} ${n}`,
       x: COMP.width / 2 + offset, y: COMP.height / 2 + offset,
       width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
-      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {}, blur: 0, blend: 'normal',
+      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {}, textAnim: 'none', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
@@ -135,10 +152,15 @@ export const useStore = create<State>()((set) => ({
       return next
     }),
   })),
-  remove: (id) => set((s) => ({
+  remove: (id) => set((s) => {
+    const img = s.layers.find((l) => l.id === id)?.img
+    if (img) URL.revokeObjectURL(img.src)
+    return {
     layers: s.layers.filter((l) => l.id !== id),
     selectedId: s.selectedId === id ? null : s.selectedId,
-  })),
+      selectedKey: s.selectedKey?.layerId === id ? null : s.selectedKey,
+    }
+  }),
   move: (fromId, toId) => set((s) => {
     const layers = [...s.layers]
     const from = layers.findIndex((l) => l.id === fromId)

@@ -1,8 +1,8 @@
-import { Circle, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { Circle, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from './store'
 
-const icons = { rect: Square, circle: Circle, text: Type }
+const icons = { rect: Square, circle: Circle, text: Type, image: Image }
 
 export default function Layers() {
   const { layers, selectedId, select, update, remove, move } = useStore(useShallow((s) => ({

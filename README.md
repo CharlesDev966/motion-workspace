@@ -14,6 +14,9 @@ npm run dev
 - Click a stopwatch to animate a property; edits then set keyframes at the playhead.
 - Drag diamonds to retime, right-click to cycle easing (applies from that key to the next), Delete removes.
 - **Export MP4** renders 1920x1080 H.264 in the browser (WebCodecs), on a black background.
+- **Add Image** and **Add Audio** load local files. Audio is for preview only; the MP4 export is silent.
+- Text layers have animation presets: Typewriter, Fade Up, Pop Scale.
+- Effects: blur, drop shadow/glow and blend modes.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.
