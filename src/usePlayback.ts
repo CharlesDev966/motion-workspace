@@ -1,0 +1,37 @@
+import { useEffect } from 'react'
+import { useStore } from './store'
+
+export function togglePlay() {
+  const { isPlaying, setPlaying } = useStore.getState()
+  setPlaying(!isPlaying)
+}
+
+export function usePlayback() {
+  const isPlaying = useStore((s) => s.isPlaying)
+
+  useEffect(() => {
+    if (!isPlaying) return
+    let last: number | null = null
+    let frame = requestAnimationFrame(function tick(now) {
+      const { currentTime, duration } = useStore.getState()
+      const delta = last === null ? 0 : (now - last) / 1000
+      last = now
+      // loop back to the start at the end of the composition
+      useStore.setState({ currentTime: (currentTime + delta) % duration })
+      frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [isPlaying])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.code !== 'Space' || t.matches('textarea, input:not([type=color])')) return
+      e.preventDefault()
+      t.blur() // stops Space from also pressing a focused button
+      if (!e.repeat) togglePlay()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+}

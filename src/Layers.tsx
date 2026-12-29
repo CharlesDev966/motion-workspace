@@ -1,10 +1,13 @@
 import { Circle, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from './store'
 
 const icons = { rect: Square, circle: Circle, text: Type }
 
 export default function Layers() {
-  const { layers, selectedId, select, update, remove, move } = useStore()
+  const { layers, selectedId, select, update, remove, move } = useStore(useShallow((s) => ({
+    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, move: s.move,
+  })))
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Layers</h2>

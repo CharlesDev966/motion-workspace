@@ -7,13 +7,20 @@ export interface Layer {
   width: number; height: number; scale: number; rotation: number; opacity: number
   fill: string; text: string; fontSize: number
   visible: boolean; locked: boolean
+  inPoint: number; outPoint: number // seconds
 }
-export const COMP = { width: 1920, height: 1080, fps: 30, duration: 10 }
+export const COMP = { width: 1920, height: 1080 }
+export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
   layers: Layer[] // bottom to top
   selectedId: string | null
   currentTime: number
+  duration: number
+  fps: number
+  isPlaying: boolean
+  setTime: (t: number) => void
+  setPlaying: (p: boolean) => void
   add: (type: LayerType) => void
   update: (id: string, patch: Partial<Layer>) => void
   remove: (id: string) => void
@@ -22,6 +29,9 @@ interface State {
 }
 
 export const useStore = create<State>()((set) => ({
+  duration: 10, fps: 30, isPlaying: false,
+  setTime: (t) => set((s) => ({ currentTime: Math.min(s.duration - 1 / s.fps, Math.max(0, t)) })),
+  setPlaying: (isPlaying) => set({ isPlaying }),
   layers: [], selectedId: null, currentTime: 0,
   add: (type) => set((s) => {
     const n = s.layers.filter((l) => l.type === type).length + 1
@@ -34,7 +44,7 @@ export const useStore = create<State>()((set) => ({
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false,
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
   }),

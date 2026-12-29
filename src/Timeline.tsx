@@ -1,0 +1,130 @@
+import { useRef, type PointerEvent } from 'react'
+import { Pause, Play, SkipBack } from 'lucide-react'
+import { useStore, type Layer } from './store'
+import { togglePlay, usePlayback } from './usePlayback'
+
+const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa' }
+
+function timecode(t: number, fps: number) {
+  const f = Math.floor(t * fps + 1e-6), s = Math.floor(f / fps)
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60, f % fps]
+    .map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+function Controls() {
+  const isPlaying = useStore((s) => s.isPlaying)
+  const time = useStore((s) => timecode(s.currentTime, s.fps))
+  return (
+    <div className="flex items-center gap-3 border-b border-[#2a2a2a] px-3 py-1.5">
+      <button aria-label="Jump to start" onClick={() => useStore.getState().setTime(0)}><SkipBack size={15} /></button>
+      <button aria-label={isPlaying ? 'Pause' : 'Play'} title="Space" onClick={togglePlay}>
+        {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+      </button>
+      <output className="text-sm tabular-nums text-sky-400">{time}</output>
+    </div>
+  )
+}
+
+function Ruler() {
+  const duration = useStore((s) => s.duration)
+  const fps = useStore((s) => s.fps)
+  const scrub = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const { setTime, setPlaying } = useStore.getState()
+    setPlaying(false)
+    setTime(Math.round(((e.clientX - r.left) / r.width) * duration * fps) / fps)
+  }
+  const ticks = (n: number) => `repeating-linear-gradient(to right,#666 0 1px,transparent 1px calc(100% / ${n}))`
+  return (
+    <div className="relative h-7 cursor-ew-resize touch-none select-none"
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e) }}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && scrub(e)}>
+      {Array.from({ length: duration }, (_, i) => (
+        <span key={i} className="absolute top-0.5 pl-1 text-[10px] text-neutral-400" style={{ left: `${(i / duration) * 100}%` }}>{i}s</span>
+      ))}
+      <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: ticks(duration * fps) }} />
+      <div className="absolute inset-x-0 bottom-0 h-2.5" style={{ background: ticks(duration) }} />
+    </div>
+  )
+}
+
+function Bar({ layer }: { layer: Layer }) {
+  const duration = useStore((s) => s.duration)
+  const fps = useStore((s) => s.fps)
+  const drag = useRef<{ edge: string; x: number; width: number; from: number; to: number } | null>(null)
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    useStore.getState().select(layer.id)
+    if (layer.locked) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = {
+      edge: (e.target as HTMLElement).dataset.edge ?? 'move', x: e.clientX,
+      width: e.currentTarget.parentElement!.getBoundingClientRect().width,
+      from: layer.inPoint, to: layer.outPoint,
+    }
+  }
+  const move = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const delta = Math.round(((e.clientX - d.x) / d.width) * duration * fps) / fps
+    const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+    let patch: Partial<Layer>
+    if (d.edge === 'in') patch = { inPoint: clamp(d.from + delta, 0, d.to - 1 / fps) }
+    else if (d.edge === 'out') patch = { outPoint: clamp(d.to + delta, d.from + 1 / fps, duration) }
+    else {
+      const shift = clamp(delta, -d.from, duration - d.to)
+      patch = { inPoint: d.from + shift, outPoint: d.to + shift }
+    }
+    useStore.getState().update(layer.id, patch)
+  }
+  const end = () => { drag.current = null }
+
+  return (
+    <div onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+      title={`${layer.name}: ${timecode(layer.inPoint, fps)} to ${timecode(layer.outPoint, fps)}`}
+      className={`absolute inset-y-1 touch-none rounded-sm ${layer.locked ? 'cursor-not-allowed' : 'cursor-grab'} ${layer.visible ? '' : 'opacity-35'}`}
+      style={{ left: `${(layer.inPoint / duration) * 100}%`, width: `${((layer.outPoint - layer.inPoint) / duration) * 100}%`, background: colors[layer.type] }}>
+      {!layer.locked && ['in', 'out'].map((edge) => (
+        <span key={edge} data-edge={edge} className={`absolute inset-y-0 w-1.5 cursor-ew-resize bg-black/35 ${edge === 'in' ? 'left-0' : 'right-0'}`} />
+      ))}
+    </div>
+  )
+}
+
+function Playhead() {
+  const ratio = useStore((s) => s.currentTime / s.duration)
+  return (
+    <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-red-500"
+      style={{ left: `calc(240px + (100% - 252px) * ${ratio})` }}>
+      <span className="absolute -left-1.5 top-0 border-x-[6px] border-t-[9px] border-x-transparent border-t-red-500" />
+    </div>
+  )
+}
+
+export default function Timeline() {
+  usePlayback()
+  const layers = useStore((s) => s.layers)
+  const selectedId = useStore((s) => s.selectedId)
+  const row = 'grid grid-cols-[240px_1fr] pr-3'
+  return (
+    <section className="col-span-3 flex min-h-0 flex-col border-t border-[#2a2a2a] bg-[#1e1e1e]">
+      <Controls />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-full">
+          <div className={`${row} sticky top-0 z-10 border-b border-[#2a2a2a] bg-[#1e1e1e]`}>
+            <span className="px-3 py-1.5 text-neutral-400">Layer</span>
+            <Ruler />
+          </div>
+          {[...layers].reverse().map((l) => (
+            <div key={l.id} className={`${row} h-7 border-b border-[#2a2a2a] ${l.id === selectedId ? 'bg-[#2d3a4d]' : ''}`}>
+              <button className="truncate px-3 text-left" onClick={() => useStore.getState().select(l.id)}>{l.name}</button>
+              <div className="relative"><Bar layer={l} /></div>
+            </div>
+          ))}
+          {/* drawn last so it sits over the sticky ruler */}
+          <div className="pointer-events-none absolute inset-0 z-20"><Playhead /></div>
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -1,8 +1,7 @@
-import { COMP, type Layer } from './store'
+import { COMP, isActive, type Layer } from './store'
 
-/** Pure drawing: output depends only on the arguments. currentTime is reserved for keyframes. */
+/** Pure drawing: output depends only on the arguments. */
 export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number) {
-  void currentTime
   const { width: W, height: H } = COMP
   ctx.clearRect(0, 0, W, H)
   for (let y = 0; y < H; y += 40)
@@ -11,7 +10,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
       ctx.fillRect(x, y, 40, 40)
     }
   for (const l of layers) {
-    if (!l.visible) continue
+    if (!isActive(l, currentTime)) continue
     ctx.save()
     ctx.translate(l.x, l.y)
     ctx.rotate((l.rotation * Math.PI) / 180)

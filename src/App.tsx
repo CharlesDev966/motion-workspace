@@ -3,6 +3,7 @@ import { COMP, useStore, type LayerType } from './store'
 import Layers from './Layers'
 import Viewport from './Viewport'
 import Properties from './Properties'
+import Timeline from './Timeline'
 
 const tools: [LayerType, string, typeof Square][] = [
   ['rect', 'Add Rectangle', Square], ['text', 'Add Text', Type], ['circle', 'Add Circle', Circle],
@@ -10,8 +11,10 @@ const tools: [LayerType, string, typeof Square][] = [
 
 export default function App() {
   const add = useStore((s) => s.add)
+  const fps = useStore((s) => s.fps)
+  const duration = useStore((s) => s.duration)
   return (
-    <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)_30vh]">
       <header className="col-span-3 flex items-center gap-2 border-b border-[#2a2a2a] bg-[#1e1e1e] px-3 py-2">
         {tools.map(([type, label, Icon]) => (
           <button key={type} onClick={() => add(type)}
@@ -20,12 +23,13 @@ export default function App() {
           </button>
         ))}
         <p className="ml-auto text-neutral-400">
-          Composition: {COMP.width}x{COMP.height}, {COMP.fps}fps, {COMP.duration}s
+          Composition: {COMP.width}x{COMP.height}, {fps}fps, {duration}s
         </p>
       </header>
       <Layers />
       <Viewport />
       <Properties />
+      <Timeline />
     </div>
   )
 }
