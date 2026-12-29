@@ -7,6 +7,15 @@ export function togglePlay() {
   setPlaying(!isPlaying)
 }
 
+const panels: Record<string, string> = { p: 'position', s: 'scale', r: 'rotation', t: 'opacity' }
+
+/** Scroll a Properties row into view and flash it. */
+function reveal(name: string) {
+  const row = document.querySelector(`[data-prop="${name}"]`)
+  row?.scrollIntoView({ block: 'nearest' })
+  row?.animate([{ background: '#0ea5e966' }, { background: '#0ea5e966', offset: 0.6 }, { background: 'transparent' }], 1200)
+}
+
 export function usePlayback() {
   const isPlaying = useStore((s) => s.isPlaying)
 
@@ -42,13 +51,29 @@ export function usePlayback() {
         return
       }
       const t = e.target as HTMLElement
-      if (t.matches('textarea, input:not([type=color])')) return
-      const { selectedKey, removeKey } = useStore.getState()
-      if ((e.code === 'Delete' || e.code === 'Backspace') && selectedKey) removeKey(selectedKey)
-      if (e.code !== 'Space') return
-      e.preventDefault()
-      t.blur() // stops Space from also pressing a focused button
-      if (!e.repeat) togglePlay()
+      // colour swatches take no typing; selects need their own arrows and letters
+      if (t.matches('textarea, select, input:not([type=color])') || e.ctrlKey || e.metaKey || e.altKey) return
+      const state = useStore.getState()
+      if (e.code === 'Space') {
+        e.preventDefault()
+        t.blur() // stops Space from also pressing a focused button
+        if (!e.repeat) togglePlay()
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault()
+        state.setPlaying(false)
+        const { currentTime, fps, setTime } = useStore.getState()
+        const step = (e.shiftKey ? 10 : 1) * (e.code === 'ArrowLeft' ? -1 : 1)
+        setTime((Math.round(currentTime * fps) + step) / fps)
+      } else if (e.key === 'Home' || e.key === '0') {
+        e.preventDefault()
+        state.setTime(0)
+      } else if (e.code === 'Delete' || e.code === 'Backspace') {
+        e.preventDefault()
+        if (e.repeat) return // holding the key must not wipe several things
+        const { selectedKey, selectedId, layers } = state
+        if (selectedKey && selectedKey.layerId === selectedId) state.removeKey(selectedKey)
+        else if (selectedId && !layers.find((l) => l.id === selectedId)?.locked) state.remove(selectedId)
+      } else if (panels[e.key.toLowerCase()]) reveal(panels[e.key.toLowerCase()])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

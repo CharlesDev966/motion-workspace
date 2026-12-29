@@ -9,15 +9,18 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     dialog.current!.showModal()
     const controller = new AbortController()
-    const { layers, width, height, fps, duration, motionBlur, setPlaying } = useStore.getState()
+    const { layers, width, height, fps, duration, motionBlur, audio, setPlaying } = useStore.getState()
     setPlaying(false)
-    exportMp4({ layers, width, height, fps, duration, motionBlur, signal: controller.signal, onProgress: setProgress })
-      .then((blob) => {
+    exportMp4({ layers, width, height, fps, duration, motionBlur, audio: audio?.file, signal: controller.signal, onProgress: setProgress })
+      .then(({ blob, silent }) => {
         if (controller.signal.aborted) return
         const url = URL.createObjectURL(blob)
         Object.assign(document.createElement('a'), { href: url, download: 'motion-workspace.mp4' }).click()
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
         onClose()
+        if (audio && silent) alert(audio.file
+          ? 'Exported without sound: this browser could not encode the audio as AAC.'
+          : 'Exported without sound: relink the audio file in the Timeline, then export again.')
       })
       .catch((e: Error) => {
         if (controller.signal.aborted) return

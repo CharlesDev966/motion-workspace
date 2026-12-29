@@ -20,6 +20,6 @@ export function useAudio() {
     }
     const unsubscribe = useStore.subscribe(sync)
     sync()
-    return () => { unsubscribe(); el.pause(); el.removeAttribute('src') }
+    return () => { unsubscribe(); el.pause(); el.removeAttribute('src'); el.load() }
   }, [])
 }

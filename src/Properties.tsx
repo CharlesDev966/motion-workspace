@@ -48,20 +48,22 @@ export default function Properties() {
         <CurveEditor />
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-2 p-3 disabled:opacity-50">
           <h3 className="font-semibold">Transform</h3>
+          <div data-prop="position" className="space-y-2">
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
           <Num label="X" value={layer.x} onChange={(x) => set({ x })} />
           <Num label="Y" value={layer.y} onChange={(y) => set({ y })} />
+          </div>
           <Num label="Width" value={layer.width} min={1} onChange={(width) => set({ width })} />
           <Num label="Height" value={layer.height} min={1} onChange={(height) => set({ height })} />
-          <div className="flex items-center gap-2">
+          <div data-prop="scale" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Scale" props={['scale']} />
             <div className="flex-1"><Num label="Scale %" value={layer.scale * 100} min={1} onChange={(v) => set({ scale: v / 100 })} /></div>
           </div>
-          <div className="flex items-center gap-2">
+          <div data-prop="rotation" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Rotation" props={['rotation']} />
             <div className="flex-1"><Num label="Rotation °" value={layer.rotation} onChange={(rotation) => set({ rotation })} /></div>
           </div>
-          <div className="flex items-center gap-2">
+          <div data-prop="opacity" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
           </div>

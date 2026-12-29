@@ -19,7 +19,7 @@ function signature(a: Layer[], b: Layer[]) {
 function releaseImages() {
   const { layers, past, future } = useStore.getState()
   const used = new Set([layers, ...past, ...future].flat().map((l) => l.img))
-  for (const l of layers) if (l.img) images.add(l.img)
+  for (const img of used) if (img) images.add(img) // includes history-only images
   for (const img of images) if (!used.has(img)) { URL.revokeObjectURL(img.src); images.delete(img) }
 }
 
@@ -67,6 +67,7 @@ export const replaceProject = (patch: Parameters<typeof silently>[0]) => silentl
 export function relink(id: string, img: HTMLImageElement) {
   const { layers, past, future } = useStore.getState()
   const fix = (list: Layer[]) => list.map((l) => (l.id === id ? { ...l, img } : l))
+  images.add(img) // tracked even if the layer is gone by the time it decodes
   silently({ layers: fix(layers), past: past.map(fix), future: future.map(fix) })
 }
 

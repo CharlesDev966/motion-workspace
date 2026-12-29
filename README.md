@@ -14,7 +14,7 @@ npm run dev
 - Click a stopwatch to animate a property; edits then set keyframes at the playhead.
 - Drag diamonds to retime, right-click to cycle easing (applies from that key to the next), Delete removes.
 - **Export MP4** renders 1920x1080 H.264 in the browser (WebCodecs), on a black background.
-- **Add Image** and **Add Audio** load local files. Audio is for preview only; the MP4 export is silent.
+- **Add Image** and **Add Audio** load local files. Audio is included in the MP4 export as AAC where the browser supports it.
 - Text layers have animation presets: Typewriter, Fade Up, Pop Scale.
 - Effects: blur, drop shadow/glow and blend modes.
 - Duplicate a layer with the copy icon or Ctrl/Cmd+D.
@@ -27,6 +27,7 @@ npm run dev
 - Select a keyframe to shape the curve to the next one in Properties (drag the two handles or pick a preset).
 - **Motion Blur** needs the toolbar switch and the layer's wind icon. It is skipped in Half preview and kept in export.
 - Dragging a layer snaps to the composition centre lines and edges.
+- Press the **?** button for all keyboard shortcuts.
 - The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 

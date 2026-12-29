@@ -10,6 +10,7 @@ import Viewport from './Viewport'
 import Properties from './Properties'
 import Timeline from './Timeline'
 import ExportModal from './ExportModal'
+import Shortcuts from './Shortcuts'
 import { supportsWebCodecs } from './exportMp4'
 import { importAudio, importImage } from './media'
 
@@ -24,6 +25,7 @@ export default function App() {
   const previewScale = useStore((s) => s.previewScale)
   const motionBlur = useStore((s) => s.motionBlur)
   const [exporting, setExporting] = useState(false)
+  const [help, setHelp] = useState(false)
   const closeExport = useCallback(() => setExporting(false), [])
   const startExport = () => {
     useStore.getState().setPlaying(false)
@@ -80,11 +82,16 @@ export default function App() {
           className="rounded border border-[#2a2a2a] p-2 hover:bg-[#2a2a2a]">
           <Camera size={14} />
         </button>
+        <button aria-label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => setHelp(true)}
+          className="size-8 rounded border border-[#2a2a2a] font-semibold hover:bg-[#2a2a2a]">
+          ?
+        </button>
       </header>
       <Layers />
       <Viewport />
       <Properties />
       <Timeline />
+      {help && <Shortcuts onClose={() => setHelp(false)} />}
       {exporting && <ExportModal onClose={closeExport} />}
     </div>
   )
