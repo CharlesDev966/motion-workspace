@@ -7,17 +7,19 @@ import { TEXT_ANIMS } from './textAnim'
 import { readCounter } from './counter'
 import { isColor } from './mesh'
 import { readExpressions } from './utils/expressionEngine'
+import { readControls } from './template'
 import { makeLayer, useStore, type Layer } from './store'
 
 /** Project as JSON. Media files are not embedded, only their layers' settings and names. */
 const strip = ({ img: _img, children, ...layer }: Layer): object => ({ ...layer, ...(children && { children: children.map(strip) }) })
 
 export function serializeProject() {
-  const { layers, width, height, fps, duration, audio, motionBlur, perspective } = useStore.getState()
+  const { layers, width, height, fps, duration, audio, motionBlur, perspective, templateControls } = useStore.getState()
   return JSON.stringify({
     app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur, perspective },
     audio: audio && { name: audio.name },
     layers: layers.map(strip),
+    templateControls,
   })
 }
 
@@ -84,6 +86,7 @@ export function applyProject(data: any) {
     ...cleanSize(Number(width) || 1920, Number(height) || 1080),
     layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
     perspective: Math.min(2000, Math.max(400, Number(data.composition?.perspective) || 1000)),
+    templateControls: readControls(data.templateControls),
     currentTime: 0, isPlaying: false, motionBlur: data.composition?.motionBlur !== false, selectedId: null, selectedKey: null,
   })
 }

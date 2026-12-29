@@ -38,3 +38,19 @@ export async function importAudio(file: File) {
     await context.close() // the AudioBuffer goes out of scope here
   }
 }
+
+/** Swap the picture behind a template control. The old one stays alive while undo can reach it. */
+export async function replaceImage(controlId: string, file: File) {
+  const url = URL.createObjectURL(file)
+  const img = new Image()
+  img.src = url
+  try {
+    await img.decode()
+    useStore.getState().applyTemplateControlValue(controlId, img)
+    // the control may be gone or locked by now; then nothing holds this picture
+    if (!useStore.getState().layers.some((l) => l.img === img || l.children?.some((c) => c.img === img))) URL.revokeObjectURL(url)
+  } catch {
+    URL.revokeObjectURL(url)
+    alert('That image could not be loaded.')
+  }
+}

@@ -1,3 +1,4 @@
+import { controlKey, findLayer, mapLayer, withValue, type TemplateControl } from './template'
 import type { Expressions } from './utils/expressionEngine'
 import { create } from 'zustand'
 import { isDescendant, reparent } from './transform'
@@ -70,6 +71,7 @@ export interface Layer {
 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
+export interface Snapshot { layers: Layer[]; templateControls: TemplateControl[] }
 interface State {
   drawing: Point[] | null // clicked points while the path tool is on
   togglePathTool: () => void
@@ -77,8 +79,14 @@ interface State {
   width: number
   height: number
   setParent: (id: string, parentId: string) => void
-  past: Layer[][]
-  future: Layer[][]
+  past: Snapshot[]
+  future: Snapshot[]
+  templateControls: TemplateControl[]
+  addTemplateControl: (...controls: TemplateControl[]) => void
+  updateTemplateControl: (id: string, patch: Partial<Pick<TemplateControl, 'label' | 'min' | 'max' | 'step'>>) => void
+  removeTemplateControl: (id: string) => void
+  reorderTemplateControl: (id: string, delta: number) => void
+  applyTemplateControlValue: (controlId: string, value: unknown) => void
   previewScale: 1 | 0.5
   togglePreview: () => void
   perspective: number // camera distance in px for 3D layers
@@ -147,6 +155,24 @@ export function makeLayer(type: LayerType): Layer {
 
 export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
+  templateControls: [],
+  addTemplateControl: (...controls) => set((s) => {
+    const have = new Set(s.templateControls.map(controlKey))
+    return { templateControls: [...s.templateControls, ...controls.filter((c) => !have.has(controlKey(c)))] }
+  }),
+  updateTemplateControl: (id, patch) => set((s) => ({ templateControls: s.templateControls.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
+  removeTemplateControl: (id) => set((s) => ({ templateControls: s.templateControls.filter((c) => c.id !== id) })),
+  reorderTemplateControl: (id, delta) => set((s) => {
+    const list = [...s.templateControls], from = list.findIndex((c) => c.id === id), to = from + delta
+    if (from < 0 || to < 0 || to >= list.length) return s
+    list.splice(to, 0, ...list.splice(from, 1))
+    return { templateControls: list }
+  }),
+  applyTemplateControlValue: (controlId, value) => set((s) => {
+    const c = s.templateControls.find((v) => v.id === controlId)
+    if (!c || !findLayer(s.layers, c.layerId)) return s
+    return { layers: mapLayer(s.layers, c.layerId, (l) => withValue(l, c, value, s.currentTime)) }
+  }),
   drawing: null,
   togglePathTool: () => set((s) => ({ drawing: s.drawing ? null : [], isPlaying: false, selectedId: null, selectedKey: null })),
   finishPath: (closed = false) => {

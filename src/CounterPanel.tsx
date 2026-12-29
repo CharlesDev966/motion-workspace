@@ -1,3 +1,4 @@
+import { PinButton } from './TemplatePanel'
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
 import { useStore, type Layer } from './store'
@@ -52,7 +53,7 @@ export default function CounterPanel({ base, value }: { base: Layer; value: numb
               <Timer size={14} className={keyed ? 'text-sky-400' : 'text-neutral-600'} />
             </button>
             <label className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="shrink-0 text-neutral-400">Value</span>
+              <span className="shrink-0 text-neutral-400">Value</span> <PinButton layerId={base.id} type="counterValue" />
               <input type="number" className={input} step={10 ** -c.decimals} value={draft ?? Math.round(value * 1e4) / 1e4} onBlur={() => setDraft(null)}
                 onChange={(e) => {
                   setDraft(e.target.value)

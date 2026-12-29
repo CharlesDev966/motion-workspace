@@ -1,3 +1,4 @@
+import { PinButton } from './TemplatePanel'
 import { ExpressionDrawer, FxButton } from './Expressions'
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
@@ -79,8 +80,7 @@ export default function Properties() {
     set({ ...patch, ...(counting(next) ? counterBox(next) : textBox(next)) })
   }
   return (
-    <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
-      <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
+    <aside className="min-h-0 flex-1 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
         <CurveEditor />
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-1 px-3 py-2 disabled:opacity-50">
@@ -118,10 +118,12 @@ export default function Properties() {
           <div data-prop="scale" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Scale" props={['scale']} />
             <div className="flex-1"><Num label="Scale %" value={layer.scale * 100} min={1} onChange={(v) => set({ scale: v / 100 })} /></div>
+            <PinButton layerId={layer.id} type="numberSlider" prop="scale" />
           </div>
           <div data-prop="rotation" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Rotation" props={['rotation']} />
             <div className="flex-1"><Num label="Rotation °" value={layer.rotation} onChange={(rotation) => set({ rotation })} /></div>
+            <PinButton layerId={layer.id} type="numberSlider" prop="rotation" />
           </div>
           <label className="flex items-center gap-2" title="Turns the layer to face the way its position keyframes move it. Rotation is added on top.">
             <input type="checkbox" checked={layer.autoOrient} onChange={(e) => set({ autoOrient: e.target.checked })} /> Auto-Orient to Path
@@ -132,6 +134,7 @@ export default function Properties() {
           <div data-prop="opacity" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
+            <PinButton layerId={layer.id} type="numberSlider" prop="opacity" />
           </div>
           {layer.threeD && (
             <>
@@ -151,6 +154,7 @@ export default function Properties() {
             </>
           )}
           <h3 className="pt-1 font-semibold">Appearance</h3>
+          {layer.type === 'image' && <div className="flex items-center gap-2 text-neutral-400">Image Replace <PinButton layerId={layer.id} type="imageSrc" /></div>}
           {layer.type !== 'image' && layer.type !== 'group' && !(((layer.type === 'path' && !(layer.closed && layer.strokeFill)) || ((layer.type === 'rect' || layer.type === 'circle') && layer.stroke && !layer.strokeFill))) && (
             <>
               <div className="flex gap-1">
@@ -166,6 +170,7 @@ export default function Properties() {
               {layer.fillType === 'solid' ? (
                 <label className="flex items-center gap-2">
                   <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Fill color</span>
+                  <PinButton layerId={layer.id} type="fillColor" />
                   <input type="color" value={layer.fill} onChange={(e) => set({ fill: e.target.value })} className="h-6 w-full bg-transparent" />
                 </label>
               ) : <GradientEditor layer={layer} set={set} />}
@@ -190,7 +195,7 @@ export default function Properties() {
           {layer.type === 'text' && (
             <>
               <label className="flex items-center gap-2">
-                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text</span>
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text {!counting(layer) && <PinButton layerId={layer.id} type="text" />}</span>
                 <textarea rows={2} className={input} value={layer.text} disabled={counting(layer)}
                   title={counting(layer) ? 'The number counter is supplying the text' : undefined} onChange={(e) => typeset({ text: e.target.value })} />
               </label>
@@ -209,7 +214,7 @@ export default function Properties() {
               </label>
               <Range label="Letter spacing" value={layer.letterSpacing} min={-20} max={40} step={0.5} onChange={(letterSpacing) => typeset({ letterSpacing })} />
               <Range label="Line Height" value={layer.lineHeight} min={0.7} max={2} step={0.01} onChange={(lineHeight) => typeset({ lineHeight })} />
-              <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => typeset({ fontSize })} />
+              <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => typeset({ fontSize })} /></div><PinButton layerId={layer.id} type="numberSlider" prop="fontSize" /></div>
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Path</span>
                 <select className={input} value={layer.textPath === 'circle' || layers.some((o) => o.id === layer.textPath) ? layer.textPath : ''}
@@ -285,9 +290,10 @@ export default function Properties() {
                   )}
                   <label className="flex items-center gap-2">
                     <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Stroke color</span>
+                    <PinButton layerId={layer.id} type="strokeColor" />
                     <input type="color" value={layer.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} className="h-6 w-full bg-transparent" />
                   </label>
-                  <Num label="Width px" value={layer.strokeWidth} min={1} max={40} onChange={(strokeWidth) => set({ strokeWidth })} />
+                  <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><Num label="Width px" value={layer.strokeWidth} min={1} max={40} onChange={(strokeWidth) => set({ strokeWidth })} /></div><PinButton layerId={layer.id} type="numberSlider" prop="strokeWidth" /></div>
                   <label className="flex items-center gap-2">
                     <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Line cap</span>
                     <select className={input} value={layer.lineCap} onChange={(e) => set({ lineCap: e.target.value as 'butt' | 'round' })}>
@@ -295,7 +301,7 @@ export default function Properties() {
                     </select>
                   </label>
                   <Slide id={layer.id} prop="trimStart" label="Start" value={layer.trimStart} max={100} unit="%" onChange={(trimStart) => set({ trimStart })} />
-                  <Slide id={layer.id} prop="trimEnd" label="End" value={layer.trimEnd} max={100} unit="%" onChange={(trimEnd) => set({ trimEnd })} />
+                  <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><Slide id={layer.id} prop="trimEnd" label="End" value={layer.trimEnd} max={100} unit="%" onChange={(trimEnd) => set({ trimEnd })} /></div><PinButton layerId={layer.id} type="numberSlider" prop="trimEnd" /></div>
                   <Slide id={layer.id} prop="trimOffset" label="Offset" value={layer.trimOffset} max={360} unit="°" onChange={(trimOffset) => set({ trimOffset })} />
                 </>
               )}

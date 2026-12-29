@@ -7,7 +7,7 @@ import Composition from './Composition'
 import { savePng } from './snapshot'
 import Layers from './Layers'
 import Viewport from './Viewport'
-import Properties from './Properties'
+import Inspector from './Inspector'
 import Timeline from './Timeline'
 import ExportModal from './ExportModal'
 import Shortcuts from './Shortcuts'
@@ -121,7 +121,7 @@ export default function App() {
       </header>
       <Layers />
       <Viewport />
-      <Properties />
+      <Inspector />
       <Timeline />
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       <AutoSave />

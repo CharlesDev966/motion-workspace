@@ -45,6 +45,7 @@ npm run dev
 - The camera button saves the current frame as PNG.
 - **Motion Sketch** (above the canvas): press Record, then drag to record position keyframes live. Esc cancels.
 - **ƒx** next to a property adds a loop, bounce, float, swing, spin or custom formula expression.
+- **Template** tab: pin properties into one form; pins are saved with the project.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.
