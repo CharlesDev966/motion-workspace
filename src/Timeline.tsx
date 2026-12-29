@@ -91,7 +91,7 @@ function Ruler() {
       {Array.from({ length: duration }, (_, i) => (
         <span key={i} className="absolute top-0.5 pl-1 text-[10px] text-neutral-400" style={{ left: `${(i / duration) * 100}%` }}>{i}s</span>
       ))}
-      <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: ticks(duration * fps) }} />
+      {duration <= 10 && <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: ticks(duration * fps) }} />}
       <div className="absolute inset-x-0 bottom-0 h-2.5" style={{ background: ticks(duration) }} />
     </div>
   )
@@ -203,7 +203,7 @@ export default function Timeline() {
                 <div key={p} className={`${row} h-5 border-b border-[#2a2a2a]`}>
                   <span className="pl-8 text-[11px] text-neutral-500">{names[p]}</span>
                   <div className="relative">
-                    {l.keyframes[p]!.map((k) => <Diamond key={k.id} data={k} keyRef={{ layerId: l.id, prop: p, id: k.id }} />)}
+                    {l.keyframes[p]!.filter((k) => k.time <= useStore.getState().duration).map((k) => <Diamond key={k.id} data={k} keyRef={{ layerId: l.id, prop: p, id: k.id }} />)}
                   </div>
                 </div>
               ))}

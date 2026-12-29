@@ -1,23 +1,23 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import { renderCanvas } from './render'
-import { COMP, type Layer } from './store'
+import type { Layer } from './store'
 
 interface Options {
-  layers: Layer[]; fps: number; duration: number
+  layers: Layer[]; width: number; height: number; fps: number; duration: number
   signal: AbortSignal; onProgress: (ratio: number) => void
 }
 
 export const supportsWebCodecs = () => 'VideoEncoder' in window && 'VideoFrame' in window
 
-export async function exportMp4({ layers, fps, duration, signal, onProgress }: Options): Promise<Blob> {
-  const { width, height } = COMP
+export async function exportMp4({ layers, width, height, fps, duration, signal, onProgress }: Options): Promise<Blob> {
   // H.264 High, then Main, then Baseline (all level 4.0)
   let config: VideoEncoderConfig | undefined
-  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.420028']) {
+  const level = width * height > 1920 * 1088 ? '33' : fps > 30 ? '2a' : '28'
+  for (const codec of ['avc1.6400', 'avc1.4d00', 'avc1.4200'].map((c) => c + level)) {
     const candidate = { codec, width, height, framerate: fps, bitrate: 8_000_000 }
     if ((await VideoEncoder.isConfigSupported(candidate)).supported) { config = candidate; break }
   }
-  if (!config) throw new Error('This browser cannot encode H.264 at 1920x1080. Try the latest Chrome or Edge.')
+  if (!config) throw new Error(`This browser cannot encode H.264 at ${width}x${height}. Try the latest Chrome or Edge.`)
 
   const canvas = new OffscreenCanvas(width, height)
   // OffscreenCanvas has the same drawing methods renderCanvas uses

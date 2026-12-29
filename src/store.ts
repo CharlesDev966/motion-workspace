@@ -1,9 +1,10 @@
 import { create } from 'zustand'
+import { isDescendant, reparent } from './transform'
 import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, type Prop } from './animate'
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
-export interface Audio_ { name: string; url: string; peaks: number[] }
+export interface Audio_ { file?: File; name: string; url: string; peaks: number[] }
 export type Mask = 'none' | 'circle' | 'rounded' | 'star'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
@@ -19,13 +20,16 @@ export interface Layer {
   img?: HTMLImageElement
   textAnim: TextAnim
   mask: Mask
+  parentId: string
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
-export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  width: number
+  height: number
+  setParent: (id: string, parentId: string) => void
   past: Layer[][]
   future: Layer[][]
   previewScale: 1 | 0.5
@@ -75,12 +79,12 @@ const editKeys = (layers: Layer[], ref: KeyRef, fn: (keys: Keyframe[]) => Keyfra
 export function makeLayer(type: LayerType): Layer {
   return {
     id: crypto.randomUUID(), type, name: 'Layer',
-      x: COMP.width / 2, y: COMP.height / 2,
+      x: 960, y: 540,
       width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', blur: 0, blend: 'normal',
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }
@@ -88,6 +92,11 @@ export function makeLayer(type: LayerType): Layer {
 export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
   previewScale: 1,
+  width: 1920, height: 1080,
+  setParent: (id, parentId) => set((s) => {
+    if (parentId && isDescendant(s.layers, parentId, id)) return s // would make a loop
+    return { layers: s.layers.map((l) => l.id === id && !l.locked ? reparent(l, parentId, s.layers, s.currentTime) : l) }
+  }),
   togglePreview: () => set((s) => ({ previewScale: s.previewScale === 1 ? 0.5 : 1 })),
   duplicate: (id) => set((s) => {
     const index = s.layers.findIndex((l) => l.id === id)
@@ -105,7 +114,7 @@ export const useStore = create<State>()((set, get) => ({
     return { audio }
   }),
   addImage: (img, name) => {
-    const k = Math.min(1, 1280 / img.naturalWidth, 720 / img.naturalHeight)
+    const k = Math.min(1, (get().width * 2) / 3 / img.naturalWidth, (get().height * 2) / 3 / img.naturalHeight)
     get().add('image', { img, name, width: img.naturalWidth * k, height: img.naturalHeight * k })
   },
   duration: 10, fps: 30, isPlaying: false,
@@ -162,7 +171,7 @@ export const useStore = create<State>()((set, get) => ({
     const layer: Layer = {
       ...makeLayer(type),
       name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }[type]} ${n}`,
-      x: COMP.width / 2 + offset, y: COMP.height / 2 + offset, outPoint: s.duration,
+      x: s.width / 2 + offset, y: s.height / 2 + offset, outPoint: s.duration,
       ...extra,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
@@ -181,7 +190,8 @@ export const useStore = create<State>()((set, get) => ({
   })),
   remove: (id) => set((s) => {
     return {
-    layers: s.layers.filter((l) => l.id !== id),
+    // children are unparented in place
+      layers: s.layers.filter((l) => l.id !== id).map((l) => l.parentId === id ? reparent(l, '', s.layers, s.currentTime) : l),
     selectedId: s.selectedId === id ? null : s.selectedId,
       selectedKey: s.selectedKey?.layerId === id ? null : s.selectedKey,
     }

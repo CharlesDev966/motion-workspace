@@ -1,4 +1,5 @@
 import { useStore, type Layer } from './store'
+import { importAudio } from './media'
 
 const LIMIT = 25
 let pressed = false, pushedThisPress = false, applying = false
@@ -67,4 +68,31 @@ export function relink(id: string, img: HTMLImageElement) {
   const { layers, past, future } = useStore.getState()
   const fix = (list: Layer[]) => list.map((l) => (l.id === id ? { ...l, img } : l))
   silently({ layers: fix(layers), past: past.map(fix), future: future.map(fix) })
+}
+
+/** H.264 needs even sides; area is capped at 4K to protect memory. */
+export function cleanSize(width: number, height: number) {
+  const even = (v: number) => Math.round(Math.min(3840, Math.max(16, v || 16)) / 2) * 2
+  const w = even(width), h = even(height), k = Math.min(1, Math.sqrt((3840 * 2160) / (w * h)))
+  return { width: even(w * k), height: even(h * k) }
+}
+
+/** Resize or retime the composition, keeping layers centred. History is adjusted to match. */
+export function setComposition(w: number, h: number, duration: number) {
+  const s = useStore.getState()
+  const { width, height } = cleanSize(w, h)
+  const dx = (width - s.width) / 2, dy = (height - s.height) / 2
+  const fix = (list: Layer[]) => list.map((l) => {
+    const move = l.parentId ? { x: 0, y: 0 } : { x: dx, y: dy } // children follow their parent
+    const keyframes = { ...l.keyframes }
+    for (const axis of ['x', 'y'] as const)
+      if (keyframes[axis]) keyframes[axis] = keyframes[axis]!.map((k) => ({ ...k, value: k.value + move[axis] }))
+    const outPoint = l.outPoint >= s.duration ? duration : Math.min(l.outPoint, duration)
+    return { ...l, x: l.x + move.x, y: l.y + move.y, keyframes, outPoint, inPoint: Math.min(l.inPoint, outPoint - 1 / s.fps) }
+  })
+  silently({
+    width, height, duration, isPlaying: false, currentTime: Math.min(s.currentTime, duration - 1 / s.fps),
+    layers: fix(s.layers), past: s.past.map(fix), future: s.future.map(fix),
+  })
+  if (duration !== s.duration && s.audio?.file) void importAudio(s.audio.file) // waveform spans the composition
 }

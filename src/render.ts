@@ -1,5 +1,5 @@
-import { getAnimatedLayerState } from './animate'
-import { COMP, isActive, type Layer } from './store'
+import { worldState } from './transform'
+import { isActive, type Layer } from './store'
 
 const easeOut = (p: number) => 1 - (1 - p) ** 3
 const easeOutBack = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
@@ -22,7 +22,7 @@ function clipMask(ctx: CanvasRenderingContext2D, mask: Layer['mask'], w: number,
 export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1) {
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
-  const { width: W, height: H } = COMP
+  const W = ctx.canvas.width / scale, H = ctx.canvas.height / scale
   ctx.clearRect(0, 0, W, H)
   if (background) { // solid colour for export
     ctx.fillStyle = background
@@ -35,7 +35,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
       }
   }
   for (const layer of layers) {
-    const l = getAnimatedLayerState(layer, currentTime)
+    const l = worldState(layer, layers, currentTime)
     if (!isActive(l, currentTime)) continue
     ctx.save()
     ctx.translate(l.x, l.y)

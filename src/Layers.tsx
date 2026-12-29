@@ -1,13 +1,14 @@
 import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
+import { isDescendant } from './transform'
 import { useStore } from './store'
 
 const icons = { rect: Square, circle: Circle, text: Type, image: Image }
 
 export default function Layers() {
-  const { layers, selectedId, select, update, remove, move, duplicate } = useStore(useShallow((s) => ({
-    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, move: s.move,
+  const { layers, selectedId, select, update, remove, move, duplicate, setParent } = useStore(useShallow((s) => ({
+    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, setParent: s.setParent, move: s.move,
   })))
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
@@ -22,7 +23,7 @@ export default function Layers() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); move(e.dataTransfer.getData('text/plain'), l.id) }}
               onClick={() => select(l.id)}
-              className={`flex cursor-pointer items-center gap-2 border-b border-[#2a2a2a] px-2 py-1.5 ${l.id === selectedId ? 'bg-[#2d3a4d]' : 'hover:bg-[#262626]'}`}>
+              className={`flex cursor-pointer flex-wrap items-center gap-2 border-b border-[#2a2a2a] px-2 py-1.5 ${l.id === selectedId ? 'bg-[#2d3a4d]' : 'hover:bg-[#262626]'}`}>
               <GripVertical size={12} className="text-neutral-600" />
               <button aria-label="Toggle visibility" onClick={(e) => { e.stopPropagation(); update(l.id, { visible: !l.visible }) }}>
                 {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-neutral-600" />}
@@ -47,6 +48,14 @@ export default function Layers() {
               <button aria-label="Delete layer" className="hover:text-red-400" onClick={(e) => { e.stopPropagation(); remove(l.id) }}>
                 <Trash2 size={14} />
               </button>
+              <label className="flex basis-full items-center gap-1 pl-5 text-[10px] text-neutral-500" onClick={(e) => e.stopPropagation()}>
+                Parent
+                <select value={l.parentId} disabled={l.locked} onChange={(e) => setParent(l.id, e.target.value)}
+                  className="min-w-0 flex-1 rounded border border-[#2a2a2a] bg-[#121212] text-neutral-300">
+                  <option value="">None</option>
+                  {layers.filter((p) => !isDescendant(layers, p.id, l.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
             </li>
           )
         })}

@@ -44,7 +44,7 @@ export default function Properties() {
     <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (
-        <fieldset key={layer.id} disabled={layer.locked} className="space-y-2 p-3 disabled:opacity-50">
+        <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-2 p-3 disabled:opacity-50">
           <h3 className="font-semibold">Transform</h3>
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
           <Num label="X" value={layer.x} onChange={(x) => set({ x })} />
@@ -94,7 +94,7 @@ export default function Properties() {
           <h3 className="pt-3 font-semibold">Effects</h3>
           <div className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Blur" props={['blur']} />
-            <label className="flex flex-1 items-center gap-2">
+            <label className="flex min-w-0 flex-1 items-center gap-2">
               <span className="w-14 text-neutral-400">Blur</span>
               <input type="range" className="min-w-0 flex-1 accent-sky-500" min={0} max={30} value={layer.blur} onChange={(e) => set({ blur: Number(e.target.value) })} />
               <span className="w-8 text-right tabular-nums">{Math.round(layer.blur)}px</span>

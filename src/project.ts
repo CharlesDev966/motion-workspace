@@ -1,12 +1,13 @@
+import { isDescendant } from './transform'
 import { PROPS, EASINGS, type Keyframes } from './animate'
-import { replaceProject } from './history'
-import { COMP, makeLayer, useStore, type Layer } from './store'
+import { cleanSize, replaceProject } from './history'
+import { makeLayer, useStore, type Layer } from './store'
 
 export function saveProject() {
-  const { layers, fps, duration, audio } = useStore.getState()
+  const { layers, width, height, fps, duration, audio } = useStore.getState()
   // media files are not embedded, only their layers' settings and names
   const data = {
-    app: 'motion-workspace', version: 1, composition: { ...COMP, fps, duration },
+    app: 'motion-workspace', version: 1, composition: { width, height, fps, duration },
     audio: audio && { name: audio.name },
     layers: layers.map(({ img: _img, ...layer }) => layer),
   }
@@ -19,6 +20,7 @@ export function saveProject() {
 function readLayer(raw: Record<string, unknown>): Layer {
   if (!['rect', 'circle', 'text', 'image'].includes(raw?.type as string)) throw new Error('Unknown layer type')
   const layer = makeLayer(raw.type as Layer['type'])
+  if (typeof raw.id === 'string') layer.id = raw.id
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
@@ -38,12 +40,15 @@ export async function loadProject(file: File) {
     const data = JSON.parse(await file.text())
     if (data.app !== 'motion-workspace' || !Array.isArray(data.layers)) throw new Error('Not a Motion Workspace project')
     const layers: Layer[] = data.layers.map(readLayer)
-    const { fps, duration } = data.composition ?? {}
+    const { fps, duration, width, height } = data.composition ?? {}
+    for (const l of layers) // drop missing parents and loops
+      if (l.parentId && (!layers.some((p) => p.id === l.parentId) || isDescendant(layers, l.parentId, l.id))) l.parentId = ''
     const whole = (v: unknown, max: number, fallback: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max ? v as number : fallback
     const current = useStore.getState()
     if (current.layers.length && !confirm('Replace the current project? Unsaved changes will be lost.')) return
     current.setAudio(typeof data.audio?.name === 'string' ? { name: data.audio.name, url: '', peaks: [] } : null)
     replaceProject({
+      ...cleanSize(Number(width) || 1920, Number(height) || 1080),
       layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
       currentTime: 0, isPlaying: false, selectedId: null, selectedKey: null,
     })

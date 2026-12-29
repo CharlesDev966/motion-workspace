@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react'
-import { Circle, Download, FolderOpen, Redo2, Save, Undo2, Image, Music, Square, Type } from 'lucide-react'
-import { COMP, useStore, type LayerType } from './store'
+import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Image, Music, Square, Type } from 'lucide-react'
+import { useStore, type LayerType } from './store'
 import { redo, undo } from './history'
 import { loadProject, saveProject } from './project'
+import Composition from './Composition'
+import { savePng } from './snapshot'
 import Layers from './Layers'
 import Viewport from './Viewport'
 import Properties from './Properties'
@@ -27,8 +29,6 @@ export default function App() {
     if (supportsWebCodecs()) setExporting(true)
     else alert('MP4 export needs WebCodecs, which this browser does not support. Try the latest Chrome or Edge, on localhost or HTTPS.')
   }
-  const fps = useStore((s) => s.fps)
-  const duration = useStore((s) => s.duration)
   return (
     <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)_30vh]">
       <header className="col-span-3 flex flex-wrap items-center gap-2 border-b border-[#2a2a2a] bg-[#1e1e1e] px-3 py-2">
@@ -62,15 +62,17 @@ export default function App() {
             if (file) void loadProject(file)
           }} />
         </label>
-        <p className="ml-auto text-neutral-400">
-          Composition: {COMP.width}x{COMP.height}, {fps}fps, {duration}s
-        </p>
-        <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always 1920x1080."
+        <Composition />
+        <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always full resolution."
           className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">
           Preview: {previewScale === 1 ? 'Full' : 'Half'}
         </button>
         <button onClick={startExport} className="flex items-center gap-1.5 rounded bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">
           <Download size={14} /> Export MP4
+        </button>
+        <button aria-label="Save current frame as PNG" title="Save current frame as PNG" onClick={savePng}
+          className="rounded border border-[#2a2a2a] p-2 hover:bg-[#2a2a2a]">
+          <Camera size={14} />
         </button>
       </header>
       <Layers />

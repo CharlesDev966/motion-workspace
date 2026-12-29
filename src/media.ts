@@ -30,7 +30,7 @@ export async function importAudio(file: File) {
       for (let j = Math.floor(i * size); j < Math.min(data.length, (i + 1) * size); j++) peak = Math.max(peak, Math.abs(data[j]))
       return peak
     })
-    useStore.getState().setAudio({ name: file.name, url: URL.createObjectURL(file), peaks })
+    useStore.getState().setAudio({ file, name: file.name, url: URL.createObjectURL(file), peaks })
   } catch {
     alert('That audio file could not be decoded.')
   } finally {

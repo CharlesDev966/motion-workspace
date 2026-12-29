@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
-import { COMP, isActive, useStore, type Layer } from './store'
-import { getAnimatedLayerState } from './animate'
+import { isActive, useStore, type Layer } from './store'
+import { parentFrame, toLocalPoint, worldState } from './transform'
 import { renderCanvas } from './render'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
@@ -17,20 +17,27 @@ export default function Viewport() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
   /** composition pixels per screen pixel */
-  const unit = () => COMP.width / (canvas.current!.getBoundingClientRect().width || COMP.width)
+  const unit = () => {
+    const { width } = useStore.getState()
+    return width / (canvas.current!.getBoundingClientRect().width || width)
+  }
 
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
     const draw = () => {
-      const { layers, selectedId, currentTime, previewScale } = useStore.getState()
+      const { layers, selectedId, currentTime, previewScale, width, height } = useStore.getState()
+      // fit the composition inside the available space
+      const fitScale = Math.min(box.current!.clientWidth / width, box.current!.clientHeight / height)
+      el.style.width = `${width * fitScale}px`
+      el.style.height = `${height * fitScale}px`
       // resizing clears a canvas, so only do it when the preview quality changes
-      if (el.width !== COMP.width * previewScale) {
-        el.width = COMP.width * previewScale
-        el.height = COMP.height * previewScale
+      if (el.width !== width * previewScale || el.height !== height * previewScale) {
+        el.width = width * previewScale
+        el.height = height * previewScale
       }
       renderCanvas(ctx, layers, currentTime, undefined, previewScale)
       const found = layers.find((v) => v.id === selectedId)
-      const l = found && getAnimatedLayerState(found, currentTime)
+      const l = found && worldState(found, layers, currentTime)
       if (!l || !isActive(l, currentTime)) return
       const u = unit()
       const pts = CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))
@@ -50,14 +57,7 @@ export default function Viewport() {
       }
       ctx.beginPath(); ctx.arc(k.x, k.y, 6 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
     }
-    // Fit the 16:9 composition inside the available space
-    const fit = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      const s = Math.min(width / COMP.width, height / COMP.height)
-      el.style.width = `${COMP.width * s}px`
-      el.style.height = `${COMP.height * s}px`
-      draw()
-    })
+    const fit = new ResizeObserver(draw)
     fit.observe(box.current!)
     const unsubscribe = useStore.subscribe(draw) // redraws without React re-renders
     return () => { fit.disconnect(); unsubscribe() }
@@ -72,7 +72,7 @@ export default function Viewport() {
   const handleAt = (p: Point): Drag | null => {
     const { layers, selectedId, currentTime } = useStore.getState()
     const found = layers.find((v) => v.id === selectedId)
-    const l = found && getAnimatedLayerState(found, currentTime)
+    const l = found && worldState(found, layers, currentTime)
     if (!l || l.locked || !isActive(l, currentTime)) return null
     const u = unit(), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
     const spin: Drag = { mode: 'rotate', layer: l, startAngle: angle(l, p) }
@@ -91,7 +91,7 @@ export default function Viewport() {
     let next = handleAt(p)
     if (!next) {
       const { layers, select, currentTime } = useStore.getState()
-      const hit = layers.map((l) => getAnimatedLayerState(l, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && contains(l, p))
+      const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && contains(l, p))
       select(hit?.id ?? null)
       if (hit) next = { mode: 'move', layer: hit, start: p }
     }
@@ -114,7 +114,12 @@ export default function Viewport() {
       const r = l.rotation + angle(l, p) - d.startAngle
       patch = { rotation: e.shiftKey ? Math.round(r / 15) * 15 : r }
     }
-    useStore.getState().update(l.id, patch)
+    // the drag works on screen positions; convert back into the parent's space
+    const { layers, currentTime, update } = useStore.getState()
+    const frame = parentFrame(l, layers, currentTime)
+    if (patch.x !== undefined && patch.y !== undefined) Object.assign(patch, toLocalPoint({ x: patch.x, y: patch.y }, frame))
+    if (patch.rotation !== undefined) patch.rotation -= frame.rotation
+    update(l.id, patch)
   }
 
   const end = () => { drag.current = null }

@@ -22,6 +22,9 @@ npm run dev
 - Undo: Ctrl/Cmd+Z. Redo: Ctrl+Y or Cmd+Shift+Z. 25 steps.
 - Mask a layer as a circle, rounded rectangle or star.
 - Save/Load Project uses `.json`. Images and audio are not embedded; re-pick them with **Relink File**.
+- Click the composition label for size and duration presets.
+- Pick a **Parent** on a layer row; the child follows its position, scale and rotation.
+- The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.
