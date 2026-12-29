@@ -31,7 +31,7 @@ export function ungroup(id: string) {
   if (changed && !confirm('Ungrouping removes the group’s own transform, effects and keyframes. Continue?')) return
   // fresh ids, so ungrouping a duplicated group never collides with the original
   const ids = new Map(g.children.map((c) => [c.id, crypto.randomUUID() as string]))
-  const children = g.children.map((c) => ({ ...c, id: ids.get(c.id)!, parentId: ids.get(c.parentId) ?? '' }))
+  const children = g.children.map((c) => ({ ...c, id: ids.get(c.id)!, parentId: ids.get(c.parentId) ?? '', textPath: ids.get(c.textPath) ?? c.textPath }))
   const rest = layers.map((l) => (l.parentId === id ? reparent(l, '', layers, currentTime) : l))
   useStore.setState({ layers: rest.flatMap((l) => (l.id === id ? children : [l])), selectedId: children.at(-1)?.id ?? null, selectedKey: null })
 }

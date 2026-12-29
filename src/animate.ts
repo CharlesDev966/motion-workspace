@@ -3,7 +3,7 @@ import type { Layer } from './store'
 export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowBlur', 'gradientAngle',
   'trimStart', 'trimEnd', 'trimOffset', 'brightness', 'contrast', 'saturation', 'hue',
   'rotateX', 'rotateY', 'z', 'panX', 'panY', 'zoom', 'tilt', 'maskScale',
-  'repCopies', 'repX', 'repY', 'repScale', 'repRotate', 'repRadius', 'repStart', 'repFalloff', 'speed'] as const
+  'repCopies', 'repX', 'repY', 'repScale', 'repRotate', 'repRadius', 'repStart', 'repFalloff', 'speed', 'pathOffset', 'pathRadius'] as const
 export type Prop = (typeof PROPS)[number]
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]
@@ -40,6 +40,27 @@ export function valueAt(keys: Keyframe[], t: number) {
   return a.value + (b.value - a.value) * cubicBezier(a.bezier ?? curves[a.easing], (t - a.time) / (b.time - a.time))
 }
 
+const HEADING_STEP = 0.01 // seconds either side of the playhead
+
+/** Direction of travel in degrees, from the position keyframes. While a layer rests it keeps the last direction it moved in. */
+export function heading(layer: Layer, time: number): number {
+  const keys = [...(layer.keyframes.x ?? []), ...(layer.keyframes.y ?? [])]
+  if (!keys.length) return 0
+  const times = keys.map((k) => k.time).sort((a, b) => a - b)
+  const first = times[0], last = times[times.length - 1]
+  const at = (t: number) => {
+    const a = getAnimatedLayerState(layer, t - HEADING_STEP), b = getAnimatedLayerState(layer, t + HEADING_STEP)
+    const dx = b.x - a.x, dy = b.y - a.y
+    return Math.hypot(dx, dy) > 1e-4 ? (Math.atan2(dy, dx) * 180) / Math.PI : null
+  }
+  const now = at(time)
+  if (now !== null) return now
+  // resting: look back to where it last moved, or ahead to where it will first move
+  for (const t of [...times].reverse()) if (t <= Math.min(time, last)) { const a = at(t - HEADING_STEP); if (a !== null) return a }
+  for (const t of times) if (t >= first) { const a = at(t + HEADING_STEP); if (a !== null) return a }
+  return 0
+}
+
 export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer {
   const state = { ...layer }
   for (const prop of PROPS) {
@@ -72,5 +93,7 @@ export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer 
   state.maskScale = Math.min(100, Math.max(0, state.maskScale))
   state.zoom = Math.min(800, Math.max(10, state.zoom))
   state.speed = Math.min(400, Math.max(0, state.speed)) // 0 is a freeze frame
+  state.pathOffset = Math.min(200, Math.max(-100, state.pathOffset))
+  state.pathRadius = Math.max(1, state.pathRadius)
   return state
 }

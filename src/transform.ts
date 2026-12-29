@@ -1,4 +1,4 @@
-import { getAnimatedLayerState, type Keyframe, type Prop } from './animate'
+import { getAnimatedLayerState, heading, type Keyframe, type Prop } from './animate'
 import { wiggleOffset } from './wiggle'
 import { rotate } from './geometry'
 import type { Layer } from './store'
@@ -14,6 +14,7 @@ export function worldState(layer: Layer, layers: Layer[], t: number, shake = tru
     own.x += w.x
     own.y += w.y
   }
+  if (layer.autoOrient) own.rotation += heading(layer, t)
   const parent = layers.find((l) => l.id === layer.parentId)
   if (!parent) return own
   const p = worldState(parent, layers, t, shake)
@@ -49,7 +50,10 @@ export function reparent(layer: Layer, parentId: string, layers: Layer[], t: num
     const r = rotate({ x: x * from.scale, y: y * from.scale }, from.rotation)
     return toLocalPoint({ x: from.x + r.x, y: from.y + r.y }, to)
   }
-  const factor = from.scale / (to.scale || 1), turn = from.rotation - to.rotation
+  const factor = from.scale / (to.scale || 1)
+  // an auto-oriented mover turns with its converted positions, so its rotation must not turn as well
+  const travels = layer.autoOrient && !!(layer.keyframes.x?.length || layer.keyframes.y?.length)
+  const turn = travels ? 0 : from.rotation - to.rotation
   const keyframes = { ...layer.keyframes }
   const convert = (prop: Prop, fn: (k: Keyframe) => number) => {
     if (keyframes[prop]) keyframes[prop] = keyframes[prop]!.map((k) => ({ ...k, value: fn(k) }))

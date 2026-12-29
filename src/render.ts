@@ -2,6 +2,7 @@ import { applyEffects, releaseEffects } from './effects'
 import { remapTime } from './speed'
 import { eachCopy, pulse } from './motion'
 import { drawText } from './textAnim'
+import { follow, routeBox } from './textPath'
 import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
@@ -11,7 +12,7 @@ import { drawRibs, grainTile, meshFill, releaseMesh } from './mesh'
 import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
-import { rotate } from './geometry'
+import { rotate, toWorld } from './geometry'
 import { isActive, type Layer } from './store'
 
 const easeOut = (p: number) => 1 - (1 - p) ** 3
@@ -36,11 +37,12 @@ const FLOW_SPEED = 18 // degrees per second
 const FLOW_PERIOD = 8 // seconds per colour drift cycle
 
 /** Gradient across a w×h box; 0° runs left to right, turning clockwise. */
-function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, time: number) {
+function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, time: number,
+  place: (x: number, y: number) => [number, number] = (x, y) => [x, y]) {
   // flow is a pure function of time, so the preview and the export match
   const a = ((l.gradientAngle + (l.flow ? time * FLOW_SPEED : 0)) * Math.PI) / 180, x = Math.cos(a), y = Math.sin(a)
   const half = (Math.abs(x) * w + Math.abs(y) * h) / 2
-  const g = ctx.createLinearGradient(-x * half, -y * half, x * half, y * half)
+  const g = ctx.createLinearGradient(...place(-x * half, -y * half), ...place(x * half, y * half))
   const drift = l.flow ? Math.sin((time * Math.PI * 2) / FLOW_PERIOD) : 0
   if (l.stops.length > 1) {
     for (const s of l.stops) g.addColorStop(Math.min(1, Math.max(0, s.pos + drift * 0.08)), s.color)
@@ -227,11 +229,13 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     ctx.font = `${nearestWeight(l.fontFamily, l.fontWeight)} ${l.fontSize}px "${l.fontFamily}", system-ui, sans-serif`
     ctx.letterSpacing = `${l.letterSpacing}px`
     ctx.textAlign = 'left' // fixed left edge, so typing doesn't shift the line
-    ctx.textBaseline = 'middle'
+    ctx.textBaseline = l.along ? 'alphabetic' : 'middle' // on a path the letters stand on the line
     const widths = l.text.split('\n').map((line) => ctx.measureText(line).width)
-    const full = Math.max(...widths), fit = Math.min(1, l.width / (full || 1))
-    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full, l.fontSize * (1 + (widths.length - 1) * l.lineHeight), time)
-    drawText(ctx, l, time, scale * zoom, widths, fit, draft)
+    const full = Math.max(...widths), fit = l.along ? 1 : Math.min(1, l.width / (full || 1))
+    const box = l.along && routeBox(l.along, l.fontSize / 2)
+    if (l.fillType === 'gradient' && !box) ctx.fillStyle = gradientFill(ctx, l, full, l.fontSize * (1 + (widths.length - 1) * l.lineHeight), time)
+    drawText(ctx, l, time, scale * zoom, widths, fit, draft, box && l.fillType === 'gradient'
+      ? (local) => gradientFill(ctx, l, box.width, box.height, time, (x, y) => local(x + box.x, y + box.y)) : undefined)
   }
   ctx.restore()
 }
@@ -253,8 +257,9 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
   const zoom = view?.zoom ?? 1
   // half size of the flat picture, with room for strokes, blur and text presets
   const pad = (l.stroke ? l.strokeWidth : 0) + l.blur * 3 + (l.type === 'text' && l.textAnim === 'fadeUp' ? 80 : 0) + 4
-  const halfW = (l.width / 2) * 1.15 + pad
-  const halfH = (Math.max(l.height, l.type === 'text' ? l.fontSize * (1.4 + (l.text.split('\n').length - 1) * l.lineHeight) : 0) / 2) * 1.15 + pad
+  const route = l.along && routeBox(l.along, l.fontSize * (1.4 + (l.text.split('\n').length - 1) * l.lineHeight))
+  const halfW = route ? route.reachX + pad : (l.width / 2) * 1.15 + pad
+  const halfH = route ? route.reachY + pad : (Math.max(l.height, l.type === 'text' ? l.fontSize * (1.4 + (l.text.split('\n').length - 1) * l.lineHeight) : 0) / 2) * 1.15 + pad
   const res = Math.min(l.scale * scale * zoom, 1024 / Math.max(halfW, halfH)) // capped to save memory
   if (res <= 0) return
   const tw = Math.ceil(halfW * 2 * res), th = Math.ceil(halfH * 2 * res)
@@ -315,6 +320,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
 /** Did the layer move, turn or resize since `b`, or is a moving text preset running? */
 const isMoving = (a: Layer, b: Layer, time: number) =>
   Math.hypot(a.x - b.x, a.y - b.y) > 0.5 || Math.abs(a.rotation - b.rotation) > 0.1 || Math.abs(a.scale - b.scale) > 0.002
+  || Math.abs(a.pathOffset - b.pathOffset) > 0.05 || Math.abs(a.pathRadius - b.pathRadius) > 0.5
   || (a.threeD && (Math.abs(a.rotateX - b.rotateX) > 0.1 || Math.abs(a.rotateY - b.rotateY) > 0.1 || Math.abs(a.z - b.z) > 0.5))
   || (a.type === 'text' && ((a.textAnim === 'fadeUp' && time - a.inPoint < 1) || (a.textAnim === 'popScale' && time - a.inPoint < 0.6)))
 
@@ -336,7 +342,8 @@ function compose(l: Layer, time: number, scale: number) {
 }
 
 function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], currentTime: number, scale: number, motionBlur: boolean, op?: GlobalCompositeOperation) {
-  const l = pulse(worldState(layer, layers, currentTime), currentTime)
+  const posed = (time: number) => pulse(follow(worldState(layer, layers, time), layers, time), time)
+  const l = posed(currentTime)
   const before = Math.max(l.inPoint, currentTime - SHUTTER)
   const camera = activeCamera(layers, currentTime)
   if (l.type === 'group') compose(l, currentTime, scale)
@@ -344,7 +351,7 @@ function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], cur
     && (isMoving(l, worldState(layer, layers, before), currentTime) || cameraMoved(camera, activeCamera(layers, before)))) {
     for (let i = GHOSTS; i > 0; i--) { // oldest first, sharp layer drawn last
       const time = currentTime - (SHUTTER * i) / GHOSTS
-      if (time >= l.inPoint) eachCopy(pulse(worldState(layer, layers, time), time), (c) => drawLayer(ctx, c, time, scale, 0.25, op, activeCamera(layers, time)))
+      if (time >= l.inPoint) eachCopy(posed(time), (c) => drawLayer(ctx, c, time, scale, 0.25, op, activeCamera(layers, time)))
     }
   }
   eachCopy(l, (c) => drawLayer(ctx, c, currentTime, scale, 1, op, camera))
@@ -430,7 +437,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
   buffer.setTransform(scale, 0, 0, scale, 0, 0)
   paint(buffer, layer, layers, time, scale, motionBlur, 'source-over')
   // the content is already down, so the matte cuts it with the destination-* form of source-in/out
-  const matte = worldState(source, layers, time)
+  const matte = follow(worldState(source, layers, time), layers, time)
   if (matte.type === 'group') compose(matte, time, scale)
   if (hasPixels(matte, time)) drawLayer(buffer, matte, time, scale, 1, layer.matte === 'alpha' ? 'destination-in' : 'destination-out', activeCamera(layers, time))
   else if (layer.matte === 'alpha') return
@@ -494,8 +501,11 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     if (source) paintMatted(target, layer, source, layers, currentTime, scale, motionBlur)
     else paint(target, layer, layers, currentTime, scale, motionBlur, fx ? 'source-over' : undefined)
     if (!fx) return
-    const at = worldState(layer, layers, currentTime), size = at.scale * scale
-    applyEffects(target, layer.effects, currentTime, scale, { x: at.x * scale, y: at.y * scale, w: at.width * size, h: at.height * size }, fastDraft, final)
+    const at = follow(worldState(layer, layers, currentTime), layers, currentTime), size = at.scale * scale
+    // effects work on the area the words cover, which on a path is not the layer's own box
+    const area = at.along ? routeBox(at.along, at.fontSize) : { x: 0, y: 0, width: at.width, height: at.height }
+    const centre = toWorld(at, area.x, area.y)
+    applyEffects(target, layer.effects, currentTime, scale, { x: centre.x * scale, y: centre.y * scale, w: area.width * size, h: area.height * size }, fastDraft, final)
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend

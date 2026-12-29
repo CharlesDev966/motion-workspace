@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { isDescendant, reparent } from './transform'
 import { pathBox } from './path'
+import type { Route } from './textPath'
 import type { Blob_ } from './mesh'
 import type { Effect } from './effects'
 import type { Point } from './geometry'
@@ -56,6 +57,10 @@ export interface Layer {
   points: Point[]; smooth: boolean // path layers: fractions of width/height from the centre
   panX: number; panY: number; zoom: number; tilt: number // camera layers: px, px, percent, degrees
   blur: number; blend: Blend
+  textPath: string // text layers: '' none, 'circle', or the id of a path layer
+  pathOffset: number; pathRadius: number; pathFlip: boolean // percent, px
+  autoOrient: boolean // turn to face the direction of travel
+  along?: Route // worked out while drawing, never stored
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
@@ -131,6 +136,7 @@ export function makeLayer(type: LayerType): Layer {
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
+      textPath: '', pathOffset: 0, pathRadius: 300, pathFlip: false, autoOrient: false,
   }
 }
 

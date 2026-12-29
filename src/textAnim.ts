@@ -1,4 +1,5 @@
 import type { Layer } from './store'
+import { measureRoute } from './textPath'
 
 export const TEXT_ANIMS = [['none', 'None'], ['typewriter', 'Typewriter'], ['fadeUp', 'Fade Up'], ['fadeDown', 'Fade Down'], ['slideLeft', 'Slide Left'],
   ['slideRight', 'Slide Right'], ['popScale', 'Pop Scale'], ['blurReveal', 'Blur Reveal'], ['flipUp', '3D Flip Up'], ['wave', 'Wave Bounce'],
@@ -11,7 +12,8 @@ const out = (p: number) => 1 - (1 - p) ** 3
 const noise = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
 
 /** Draw a text layer's glyphs around (0, 0). A pure function of time, so preview and export match. `pixels` is canvas pixels per layer unit. */
-export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, pixels: number, widths: number[], fit: number, draft: boolean) {
+export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, pixels: number, widths: number[], fit: number, draft: boolean,
+  paintAt?: (local: (x: number, y: number) => [number, number]) => string | CanvasGradient) {
   const lines = l.text.split('\n'), size = l.fontSize, step = size * l.lineHeight, kind = l.textAnim
   // cut each line into the units that move together
   const units = lines.flatMap((line, row) => {
@@ -30,6 +32,23 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
   const n = units.length, span = n > 1 ? total * (kind === 'typewriter' ? 1 / n : 0.45) : total
   const base = ctx.filter, alpha = ctx.globalAlpha
   let cursor = { x: -(widths[0] ?? 0) / 2, row: 0 }
+  // on a path every character gets its own place and angle
+  const route = l.along, track = route && measureRoute(route)
+  const anchor = track ? (l.pathOffset / 100) * track.length + (route.centred ? track.length / 2 : 0) : 0
+  let tail: { s: number; row: number } = { s: anchor - (route?.centred ? (widths[0] ?? 0) / 2 : 0), row: 0 }
+  // a character's frame on the path: its baseline centre, turned along the line
+  const stand = (s: number, down: number) => {
+    const p = track!.place(s)
+    if (!p) return false
+    ctx.translate(p.x, p.y)
+    ctx.rotate(p.angle)
+    ctx.translate(0, down)
+    if (paintAt) {
+      const cos = Math.cos(p.angle), sin = Math.sin(p.angle) // keeps a gradient fixed to the layer, not to each letter
+      ctx.fillStyle = paintAt((x, y) => [(x - p.x) * cos + (y - p.y) * sin, (y - p.y) * cos - (x - p.x) * sin - down])
+    }
+    return true
+  }
   ctx.save()
   ctx.scale(fit, 1)
   units.forEach((u, i) => {
@@ -58,6 +77,26 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
     if (a <= 0) return
     cursor = { x: u.x + u.w, row: u.row }
     const cx = u.x + u.w / 2
+    if (track) {
+      const from = anchor + u.x + (route.centred ? 0 : widths[u.row] / 2)
+      tail = { s: from + u.w, row: u.row }
+      const chars = [...u.text], middle = kind === 'flipUp' ? 0 : -size * 0.35
+      chars.forEach((char, j) => {
+        if (!char.trim()) return
+        const w = ctx.measureText(char).width
+        ctx.save()
+        // sideways motion runs along the line, so letters slide round curves
+        if (stand(from + ctx.measureText(chars.slice(0, j).join('')).width + w / 2 + dx, u.row * step + dy)) {
+          ctx.globalAlpha = alpha * a
+          if (blur > 0.5 && !draft) ctx.filter = `${base === 'none' ? '' : base} blur(${blur * pixels}px)`
+          ctx.translate(0, middle)
+          ctx.scale(sx, sy)
+          ctx.fillText(char, -w / 2, -middle)
+        }
+        ctx.restore()
+      })
+      return
+    }
     ctx.save()
     ctx.globalAlpha = alpha * a
     if (blur > 0.5 && !draft) ctx.filter = `${base === 'none' ? '' : base} blur(${blur * pixels}px)`
@@ -69,7 +108,13 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
     ctx.restore()
   })
   // solid while typing, blinking twice a second afterwards
-  if (kind === 'typewriter' && l.cursor && (t < total || Math.floor(time * 2) % 2 === 0))
-    ctx.fillRect(cursor.x + size * 0.04, (cursor.row - (lines.length - 1) / 2) * step - size * 0.42, size * 0.06, size * 0.84)
+  if (kind === 'typewriter' && l.cursor && (t < total || Math.floor(time * 2) % 2 === 0)) {
+    if (!track) ctx.fillRect(cursor.x + size * 0.04, (cursor.row - (lines.length - 1) / 2) * step - size * 0.42, size * 0.06, size * 0.84)
+    else {
+      ctx.save()
+      if (stand(tail.s + size * 0.07, tail.row * step)) ctx.fillRect(-size * 0.03, -size * 0.76, size * 0.06, size * 0.84)
+      ctx.restore()
+    }
+  }
   ctx.restore()
 }

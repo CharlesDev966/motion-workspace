@@ -50,7 +50,7 @@ function Slide({ id, prop, label, value, max, unit, onChange, min = 0 }: {
     <div className="flex items-center gap-2">
       <Stopwatch id={id} label={label} props={[prop]} />
       <label className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="w-16 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
+        <span className="min-w-16 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
         <input type="range" className="min-w-0 flex-1 accent-sky-500" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
         <span className="w-10 text-right tabular-nums">{Math.round(value)}{unit}</span>
       </label>
@@ -64,6 +64,7 @@ export default function Properties() {
   const layer = base && getAnimatedLayerState(base, time)
   const update = useStore((s) => s.update)
   const perspective = useStore((s) => s.perspective)
+  const layers = useStore((s) => s.layers)
   const set = (patch: Parameters<typeof update>[1]) => layer && update(layer.id, patch)
   // type settings also resize the box, so letters are never squeezed
   const typeset = (patch: Partial<NonNullable<typeof layer>>) => set({ ...patch, ...textBox({ ...layer!, ...patch }) })
@@ -112,6 +113,12 @@ export default function Properties() {
             <Stopwatch id={layer.id} label="Rotation" props={['rotation']} />
             <div className="flex-1"><Num label="Rotation °" value={layer.rotation} onChange={(rotation) => set({ rotation })} /></div>
           </div>
+          <label className="flex items-center gap-2" title="Turns the layer to face the way its position keyframes move it. Rotation is added on top.">
+            <input type="checkbox" checked={layer.autoOrient} onChange={(e) => set({ autoOrient: e.target.checked })} /> Auto-Orient to Path
+          </label>
+          {layer.autoOrient && !base!.keyframes.x?.length && !base!.keyframes.y?.length && (
+            <p className="text-neutral-500">Animate Position to give it a direction.</p>
+          )}
           <div data-prop="opacity" className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
@@ -191,6 +198,25 @@ export default function Properties() {
               <Range label="Letter spacing" value={layer.letterSpacing} min={-20} max={40} step={0.5} onChange={(letterSpacing) => typeset({ letterSpacing })} />
               <Range label="Line Height" value={layer.lineHeight} min={0.7} max={2} step={0.01} onChange={(lineHeight) => typeset({ lineHeight })} />
               <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => typeset({ fontSize })} />
+              <label className="flex items-center gap-2">
+                <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Path</span>
+                <select className={input} value={layer.textPath === 'circle' || layers.some((o) => o.id === layer.textPath) ? layer.textPath : ''}
+                  onChange={(e) => set({ textPath: e.target.value })}>
+                  <option value="">None</option><option value="circle">Circle / Ring</option>
+                  {layers.filter((o) => o.type === 'path').map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </label>
+              {(layer.textPath === 'circle' || layers.some((o) => o.id === layer.textPath)) && (
+                <>
+                  <Slide id={layer.id} prop="pathOffset" label="Path Offset" value={layer.pathOffset} min={-100} max={200} unit="%" onChange={(pathOffset) => set({ pathOffset })} />
+                  {layer.textPath === 'circle'
+                    ? <Slide id={layer.id} prop="pathRadius" label="Circle Radius" value={layer.pathRadius} min={50} max={1000} unit="px" onChange={(pathRadius) => set({ pathRadius })} />
+                    : <p className="text-neutral-500">The words follow the drawn path, wherever this layer sits. Hide the path layer to show only the text.</p>}
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={layer.pathFlip} onChange={(e) => set({ pathFlip: e.target.checked })} /> Flip Side
+                  </label>
+                </>
+              )}
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Animation</span>
                 <select className={input} value={layer.textAnim} onChange={(e) => set({ textAnim: e.target.value as TextAnim })}>

@@ -8,6 +8,8 @@ import { corners3D, depthScale, inQuad, is3D } from './three'
 import { wiggleOffset } from './wiggle'
 import { activeCamera, lensFor, project, unproject } from './camera'
 import { trace } from './path'
+import { routeFor, measureRoute } from './textPath'
+import { heading } from './animate'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
 type Drag =
@@ -17,6 +19,19 @@ type Drag =
 
 const angle = (l: Layer, p: Point) => (Math.atan2(p.y - l.y, p.x - l.x) * 180) / Math.PI
 const knob = (l: Layer, unit: number) => toWorld(l, 0, -l.height / 2 - (36 * unit) / l.scale)
+
+/** For text on a path: is p on the words' line? Null for every other layer. */
+function onRoute(l: Layer, p: Point) {
+  const { layers, currentTime } = useStore.getState()
+  const route = routeFor(l, layers, currentTime)
+  if (!route) return null
+  const { length, place } = measureRoute(route), reach = l.fontSize * l.scale
+  for (let s = 0; s <= length; s += l.fontSize / 3) {
+    const q = place(Math.min(s, length - 0.001))
+    if (q) { const w = toWorld(l, q.x, q.y); if (Math.hypot(p.x - w.x, p.y - w.y) <= reach) return true }
+  }
+  return false
+}
 
 /** The camera as this layer sees it right now. */
 function lensOf(l: Layer) {
@@ -106,6 +121,17 @@ export default function Viewport() {
       const lens = lensOf(l), zoom = lens?.zoom ?? 1
       const show = (p: Point) => project(lens, p, width, height)
       const tilted = is3D(l)
+      const route = routeFor(l, layers, currentTime)
+      if (route && !tilted) { // show the line the words sit on instead of a box they don't fill
+        ctx.strokeStyle = l.locked ? '#888' : '#3ea6ff'
+        ctx.lineWidth = 1.5 * u
+        ctx.setLineDash([6 * u, 5 * u])
+        ctx.beginPath()
+        for (const q of route.points.map((q) => show(toWorld(l, q.x, q.y)))) ctx.lineTo(q.x, q.y)
+        ctx.stroke()
+        ctx.setLineDash([])
+        return
+      }
       const pts = (tilted ? corners3D(l, width, height, perspective) : CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))).map(show)
       ctx.strokeStyle = l.locked ? '#888' : '#3ea6ff'
       ctx.fillStyle = '#fff'
@@ -158,7 +184,7 @@ export default function Viewport() {
     const { layers, selectedId, currentTime } = useStore.getState()
     const found = layers.find((v) => v.id === selectedId)
     const l = found && worldState(found, layers, currentTime)
-    if (!l || l.locked || l.type === 'adjustment' || l.type === 'camera' || is3D(l) || !isActive(l, currentTime)) return null
+    if (!l || l.locked || l.type === 'adjustment' || l.type === 'camera' || is3D(l) || !isActive(l, currentTime) || routeFor(l, layers, currentTime)) return null
     p = inScene(l, p)
     const u = unit() / (lensOf(l)?.zoom ?? 1), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
     const spin: Drag = { mode: 'rotate', layer: l, startAngle: angle(l, p) }
@@ -204,9 +230,10 @@ export default function Viewport() {
     if (!next) {
       const { layers, select, currentTime, width, height, perspective } = useStore.getState()
       const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && l.type !== 'camera'
-        && (is3D(l) ? inQuad(inScene(l, p), corners3D(l, width, height, perspective)) : contains(l, inScene(l, p))))
+        && (is3D(l) ? inQuad(inScene(l, p), corners3D(l, width, height, perspective)) : onRoute(l, inScene(l, p)) ?? contains(l, inScene(l, p))))
       select(hit?.id ?? null)
-      if (hit) next = { mode: 'move', layer: hit, start: inScene(hit, p) }
+      const pinned = hit && routeFor(hit, layers, currentTime)?.centred === false
+      if (hit && !pinned) next = { mode: 'move', layer: hit, start: inScene(hit, p) }
     }
     drag.current = next
     canvas.current!.setPointerCapture(e.pointerId)
@@ -271,7 +298,8 @@ export default function Viewport() {
       patch.x -= w.x
       patch.y -= w.y
     }
-    if (patch.rotation !== undefined) patch.rotation -= frame.rotation
+    // the direction of travel is added on top of the stored rotation
+    if (patch.rotation !== undefined) patch.rotation -= frame.rotation + (l.autoOrient ? heading(l, currentTime) : 0)
     update(l.id, patch)
   }
 
