@@ -482,7 +482,7 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     if (layer.type !== 'adjustment' && below && below.type !== 'adjustment' && below.matte !== 'none') return
     if (!isActive(layer, currentTime)) return
     if (layer.type === 'adjustment') {
-      const l = getAnimatedLayerState(layer, currentTime)
+      const l = getAnimatedLayerState(layer, currentTime, layers.indexOf(layer))
       if (hasAdjustment(l)) adjust(ctx, l, currentTime, scale)
       if (hasEffects(l)) {
         const b = isolate(ctx.canvas), { width: cw, height: ch } = ctx.canvas

@@ -11,7 +11,8 @@ import { wiggleOffset } from './wiggle'
 import { activeCamera, lensFor, project, unproject } from './camera'
 import { trace } from './path'
 import { routeFor, measureRoute } from './textPath'
-import { heading } from './animate'
+import { heading, keyedValue } from './animate'
+import { getAnimatedPropertyValue } from './utils/expressionEngine'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
 type Drag =
@@ -318,6 +319,11 @@ export default function Viewport() {
     }
     // the direction of travel is added on top of the stored rotation
     if (patch.rotation !== undefined) patch.rotation -= frame.rotation + (l.autoOrient ? heading(l, currentTime) : 0)
+    // expressions are added on top of what is stored, so take their share back off
+    const raw = layers.find((o) => o.id === l.id)!
+    for (const prop of ['x', 'y', 'rotation'] as const)
+      if (patch[prop] !== undefined && raw.expressions?.[prop]?.enabled)
+        patch[prop]! -= getAnimatedPropertyValue(raw, prop, currentTime, layers.indexOf(raw)) - keyedValue(raw, prop, currentTime)
     update(l.id, patch)
   }
 

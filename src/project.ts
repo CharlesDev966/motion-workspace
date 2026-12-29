@@ -6,6 +6,7 @@ import { readEffects } from './effects'
 import { TEXT_ANIMS } from './textAnim'
 import { readCounter } from './counter'
 import { isColor } from './mesh'
+import { readExpressions } from './utils/expressionEngine'
 import { makeLayer, useStore, type Layer } from './store'
 
 /** Project as JSON. Media files are not embedded, only their layers' settings and names. */
@@ -65,6 +66,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
     if (keys.length) layer.keyframes[prop] = keys.sort((a, b) => a.time - b.time)
       .map((k) => (Array.isArray(k.bezier) && k.bezier.length === 4 && k.bezier.every(Number.isFinite) ? k : { ...k, bezier: undefined }))
   }
+  layer.expressions = readExpressions(raw.expressions)
   return layer
 }
 

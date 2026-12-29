@@ -1,3 +1,4 @@
+import type { Expressions } from './utils/expressionEngine'
 import { create } from 'zustand'
 import { isDescendant, reparent } from './transform'
 import { pathBox } from './path'
@@ -60,6 +61,7 @@ export interface Layer {
   blur: number; blend: Blend
   textPath: string // text layers: '' none, 'circle', or the id of a path layer
   pathOffset: number; pathRadius: number; pathFlip: boolean // percent, px
+  expressions?: Expressions
   autoOrient: boolean // turn to face the direction of travel
   along?: Route // worked out while drawing, never stored
   counter?: Counter // text layers: show a number instead of the typed text
@@ -206,7 +208,7 @@ export const useStore = create<State>()((set, get) => ({
     selectedKey: null,
     layers: s.layers.map((l) => {
       if (l.id !== layerId || l.locked) return l
-      const now = getAnimatedLayerState(l, s.currentTime)
+      const now = getAnimatedLayerState({ ...l, expressions: undefined }, s.currentTime)
       const on = props.some((p) => l.keyframes[p]?.length)
       const next = { ...l, keyframes: { ...l.keyframes } }
       for (const p of props) {

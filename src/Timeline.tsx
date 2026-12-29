@@ -203,11 +203,11 @@ export default function Timeline() {
               <button className="truncate px-3 text-left" onClick={() => useStore.getState().select(l.id)}>{l.name}</button>
               <div className="relative"><Bar layer={l} /></div>
             </div>
-              {PROPS.filter((p) => l.keyframes[p]?.length).map((p) => (
+              {PROPS.filter((p) => l.keyframes[p]?.length || l.expressions?.[p]?.enabled).map((p) => (
                 <div key={p} className={`${row} h-5 border-b border-[#2a2a2a]`}>
-                  <span className="pl-8 text-[11px] text-neutral-500">{names[p]}</span>
+                  <span className="pl-8 text-[11px] text-neutral-500">{names[p]} {l.expressions?.[p]?.enabled && <b className="font-serif italic text-sky-400">ƒx</b>}</span>
                   <div className="relative">
-                    {l.keyframes[p]!.filter((k) => k.time <= useStore.getState().duration).map((k) => <Diamond key={k.id} data={k} keyRef={{ layerId: l.id, prop: p, id: k.id }} />)}
+                    {(l.keyframes[p] ?? []).filter((k) => k.time <= useStore.getState().duration).map((k) => <Diamond key={k.id} data={k} keyRef={{ layerId: l.id, prop: p, id: k.id }} />)}
                   </div>
                 </div>
               ))}

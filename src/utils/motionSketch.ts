@@ -119,6 +119,12 @@ function bake(layerId: string, raw: Sample[]) {
   }
   const next: Layer = {
     ...layer, keyframes,
+    // an expression on position would distort the recorded gesture, so switch it off
+    ...(layer.expressions && { expressions: {
+      ...layer.expressions,
+      ...(layer.expressions.x && { x: { ...layer.expressions.x, enabled: false } }),
+      ...(layer.expressions.y && { y: { ...layer.expressions.y, enabled: false } }),
+    } }),
     autoOrient: layer.autoOrient || useSketch.getState().orient,
     inPoint: Math.min(layer.inPoint, start),
     outPoint: Math.max(layer.outPoint, Math.min(duration, end + 1 / fps)),

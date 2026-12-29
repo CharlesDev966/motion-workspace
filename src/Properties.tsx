@@ -1,3 +1,4 @@
+import { ExpressionDrawer, FxButton } from './Expressions'
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
@@ -37,10 +38,13 @@ function Num({ label, value, onChange, min, max, step = 1, short }: {
 function Stopwatch({ id, label, props }: { id: string; label: string; props: Prop[] }) {
   const on = useStore((s) => props.some((p) => s.layers.find((l) => l.id === id)?.keyframes[p]?.length))
   return (
-    <button type="button" aria-pressed={on} aria-label={`Animate ${label}`} title={`Animate ${label}`}
-      onClick={() => useStore.getState().toggleStopwatch(id, props)}>
-      <Timer size={14} className={on ? 'text-sky-400' : 'text-neutral-600'} />
-    </button>
+    <span className="flex shrink-0 items-center gap-0.5">
+      <button type="button" aria-pressed={on} aria-label={`Animate ${label}`} title={`Animate ${label}`}
+        onClick={() => useStore.getState().toggleStopwatch(id, props)}>
+        <Timer size={14} className={on ? 'text-sky-400' : 'text-neutral-600'} />
+      </button>
+      {props.map((p) => <FxButton key={p} id={id} prop={p} label={props.length > 1 ? p.toUpperCase() : ''} />)}
+    </span>
   )
 }
 
@@ -63,7 +67,8 @@ function Slide({ id, prop, label, value, max, unit, onChange, min = 0 }: {
 export default function Properties() {
   const base = useStore((s) => s.layers.find((l) => l.id === s.selectedId))
   const time = useStore((s) => s.currentTime)
-  const layer = base && getAnimatedLayerState(base, time)
+  // fields edit the keyframed value; expressions are applied on top when drawing
+  const layer = base && getAnimatedLayerState({ ...base, expressions: undefined }, time)
   const update = useStore((s) => s.update)
   const perspective = useStore((s) => s.perspective)
   const layers = useStore((s) => s.layers)
@@ -370,6 +375,7 @@ export default function Properties() {
           </>)}
         </fieldset>
       </>)}
+      <ExpressionDrawer />
     </aside>
   )
 }

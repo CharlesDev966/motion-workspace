@@ -8,7 +8,7 @@ const ROOT: Frame = { x: 0, y: 0, scale: 1, rotation: 0 }
 
 /** Layer state at time t with every parent's position, scale and rotation applied. */
 export function worldState(layer: Layer, layers: Layer[], t: number, shake = true): Layer {
-  const own = getAnimatedLayerState(layer, t)
+  const own = getAnimatedLayerState(layer, t, layers.indexOf(layer))
   if (shake) {
     const w = wiggleOffset(layer, t)
     own.x += w.x
@@ -66,7 +66,7 @@ export function reparent(layer: Layer, parentId: string, layers: Layer[], t: num
     const times = [...new Set([...xs, ...ys].map((k) => k.time))].sort((a, b) => a - b)
     for (const axis of ['x', 'y'] as const)
       keyframes[axis] = times.map((time) => {
-        const at = getAnimatedLayerState(layer, time)
+        const at = getAnimatedLayerState({ ...layer, expressions: undefined }, time)
         const existing = layer.keyframes[axis]?.find((k) => k.time === time)
         const easing = existing?.easing ?? [...xs, ...ys].find((k) => k.time === time)!.easing
         const bezier = (existing ?? [...xs, ...ys].find((k) => k.time === time))!.bezier

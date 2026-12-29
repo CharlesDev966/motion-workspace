@@ -1,4 +1,5 @@
 import type { Layer } from './store'
+import { getAnimatedPropertyValue } from './utils/expressionEngine'
 
 export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowBlur', 'gradientAngle',
   'trimStart', 'trimEnd', 'trimOffset', 'brightness', 'contrast', 'saturation', 'hue',
@@ -45,7 +46,8 @@ const HEADING_STEP = 0.01 // seconds either side of the playhead
 /** Direction of travel in degrees, from the position keyframes. While a layer rests it keeps the last direction it moved in. */
 export function heading(layer: Layer, time: number): number {
   const keys = [...(layer.keyframes.x ?? []), ...(layer.keyframes.y ?? [])]
-  if (!keys.length) return 0
+  const driven = layer.expressions?.x?.enabled || layer.expressions?.y?.enabled
+  if (!keys.length && !driven) return 0
   const times = keys.map((k) => k.time).sort((a, b) => a - b)
   const first = times[0], last = times[times.length - 1]
   const at = (t: number) => {
@@ -61,24 +63,31 @@ export function heading(layer: Layer, time: number): number {
   return 0
 }
 
-export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer {
-  const state = { ...layer }
-  for (const prop of PROPS) {
-    const keys = layer.keyframes[prop]
-    if (keys?.length) state[prop] = valueAt(keys, currentTime)
-  }
+/** A property from its keyframes alone (including the curve of a motion path). */
+export function keyedValue(layer: Layer, prop: Prop, time: number): number {
+  const keys = layer.keyframes[prop]
+  if (!keys?.length) return layer[prop]
+  const value = valueAt(keys, time)
+  if (prop !== 'x' && prop !== 'y') return value
   // spatial curve: x keyframes carry how far the middle of each segment is pulled off the straight line
   const xs = layer.keyframes.x, ys = layer.keyframes.y
-  if (xs && ys) for (let i = 1; i < xs.length; i++) {
-    const a = xs[i - 1], b = xs[i]
-    if (!a.bend || currentTime <= a.time || currentTime >= b.time) continue
-    const ya = ys.find((k) => Math.abs(k.time - a.time) < 0.001)
-    if (!ya || !ys.some((k) => Math.abs(k.time - b.time) < 0.001)) continue
-    const linear = (currentTime - a.time) / (b.time - a.time)
-    const p = cubicBezier(a.bezier ?? curves[a.easing], linear), q = cubicBezier(ya.bezier ?? curves[ya.easing], linear)
-    state.x += 4 * p * (1 - p) * a.bend[0]
-    state.y += 4 * q * (1 - q) * a.bend[1]
-  }
+  if (!xs || !ys) return value
+  const i = xs.findIndex((k) => k.time >= time)
+  const a = xs[i - 1], b = xs[i]
+  if (!a?.bend || time <= a.time || time >= b.time) return value
+  const ya = ys.find((k) => Math.abs(k.time - a.time) < 0.001)
+  if (!ya || !ys.some((k) => Math.abs(k.time - b.time) < 0.001)) return value
+  const own = prop === 'x' ? a : ya
+  const p = cubicBezier(own.bezier ?? curves[own.easing], (time - a.time) / (b.time - a.time))
+  return value + 4 * p * (1 - p) * a.bend[prop === 'x' ? 0 : 1]
+}
+
+/** `index` is the layer's place in the stack, for staggering formulas. */
+export function getAnimatedLayerState(layer: Layer, currentTime: number, index = 0): Layer {
+  const state = { ...layer }
+  for (const prop of PROPS)
+    if (layer.keyframes[prop]?.length || layer.expressions?.[prop]?.enabled)
+      state[prop] = getAnimatedPropertyValue(layer, prop, currentTime, index)
   // overshoot curves may pass the end values; keep results drawable
   state.opacity = Math.min(1, Math.max(0, state.opacity))
   state.scale = Math.max(0, state.scale)
