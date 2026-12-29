@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { Palette } from 'lucide-react'
 import { useStore, type Layer } from './store'
 import type { Blob_ } from './mesh'
-import { MESHES, PRESETS, applyBackdrop, findBackdrop } from './backdrops'
+import { EDITORIAL, MESHES, PRESETS, applyBackdrop, findBackdrop } from './backdrops'
 
 const swatch = 'group rounded text-left text-[11px] text-neutral-400 hover:text-white aria-pressed:text-sky-400'
 const chip = 'block aspect-video rounded ring-1 ring-white/10 group-hover:ring-white/50 group-aria-pressed:ring-2 group-aria-pressed:ring-sky-400'
 
 /** A CSS likeness of a mesh, for its swatch (swatches are 16:9, hence the 1.78). */
 const preview = ({ baseColor, blobs }: { baseColor: string; blobs: Blob_[] }) => [...blobs].reverse().map((b) =>
-  `radial-gradient(${b.radius * 100}% ${b.radius * 178}% at ${50 + b.x * 100}% ${50 + b.y * 100}%, ${b.color} 0%, ${b.color}e6 25%, ${b.color}99 50%, ${b.color}38 75%, ${b.color}00 100%)`,
+  b.hard ? `radial-gradient(circle at ${50 + b.x * 100}% ${50 + b.y * 100}%, ${b.color} ${b.radius * 80}%, ${b.color}00 ${b.radius * 100}%)` : `radial-gradient(${b.radius * 100}% ${b.radius * 178}% at ${50 + b.x * 100}% ${50 + b.y * 100}%, ${b.color} 0%, ${b.color}e6 25%, ${b.color}99 50%, ${b.color}38 75%, ${b.color}00 100%)`,
 ).concat(baseColor).join(', ')
 
 function Range({ label, show, onChange, ...input }: {
@@ -55,6 +55,17 @@ export default function Backdrops() {
           <div role="dialog" aria-label="Backdrops" style={at}
             className="fixed z-40 max-h-[80vh] w-80 space-y-2 overflow-y-auto rounded-lg border border-[#2a2a2a] bg-[#1e1e1e] p-2 shadow-xl">
             <div className="grid grid-cols-2 gap-2">
+              {EDITORIAL.map(({ name, look }) => {
+                const css = look.stops
+                  ? `linear-gradient(150deg, ${look.stops.map((s) => `${s.color} ${s.pos * 100}%`).join()})`
+                  : (look.ribs ? 'repeating-linear-gradient(#0006 0 3px, #fff1 3px 6px), ' : '') + preview({ baseColor: look.baseColor!, blobs: look.blobs! })
+                return (
+                  <button key={name} onClick={() => applyBackdrop(look, flow)} className={swatch}>
+                    <span className={chip} style={{ background: css }} />
+                    <span className="block truncate pt-1">{name}</span>
+                  </button>
+                )
+              })}
               {MESHES.map(({ name, ...look }) => {
                 const current = backdrop?.fillType === 'mesh' && backdrop.baseColor === look.baseColor
                   && backdrop.blobs.map((b) => b.color).join() === look.blobs.map((b) => b.color).join()

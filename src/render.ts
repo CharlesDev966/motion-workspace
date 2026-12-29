@@ -1,8 +1,9 @@
+import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
 import { activeCamera, applyLens, lensFor, type Lens } from './camera'
 import { trace } from './path'
-import { grainTile, meshFill, releaseMesh } from './mesh'
+import { drawRibs, grainTile, meshFill, releaseMesh } from './mesh'
 import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
@@ -37,6 +38,10 @@ function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: num
   const half = (Math.abs(x) * w + Math.abs(y) * h) / 2
   const g = ctx.createLinearGradient(-x * half, -y * half, x * half, y * half)
   const drift = l.flow ? Math.sin((time * Math.PI * 2) / FLOW_PERIOD) : 0
+  if (l.stops.length > 1) {
+    for (const s of l.stops) g.addColorStop(Math.min(1, Math.max(0, s.pos + drift * 0.08)), s.color)
+    return g
+  }
   g.addColorStop(l.flow ? 0.1 + 0.1 * drift : 0, l.fill)
   if (l.fillMid) g.addColorStop(0.5 + 0.25 * drift, l.fillMid)
   g.addColorStop(l.flow ? 0.9 + 0.1 * drift : 1, l.fill2)
@@ -188,6 +193,11 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
         outline()
         ctx.fill()
       }
+      if (l.fillType === 'mesh' && l.ribs > 0 && !matte) {
+        const { pattern, half } = meshFill(ctx, l, l.width / span, l.height / span, time)
+        outline()
+        drawRibs(ctx, pattern, half, l.ribs, l.height / span, grow > 1 ? half : l.height / 2)
+      }
       if (l.grain > 0 && !draft && !matte) {
         outline()
         addGrain(ctx, l.grain / 100)
@@ -198,17 +208,21 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   } else if (l.type === 'image') {
     if (l.img) ctx.drawImage(l.img, -l.width / 2, -l.height / 2, l.width, l.height)
   } else {
-    ctx.font = `600 ${l.fontSize}px Inter, system-ui, sans-serif`
+    ctx.font = `${nearestWeight(l.fontFamily, l.fontWeight)} ${l.fontSize}px "${l.fontFamily}", system-ui, sans-serif`
+    ctx.letterSpacing = `${l.letterSpacing}px`
     ctx.textAlign = 'left' // fixed left edge, so typing doesn't shift the line
     ctx.textBaseline = 'middle'
-    const chars = [...l.text]
-    const shown = anim === 'typewriter'
-      ? chars.slice(0, Math.floor(chars.length * progress(age, Math.min(1.5, l.outPoint - l.inPoint)))).join('')
-      : l.text
-    const full = ctx.measureText(l.text).width
-    const fit = Math.min(1, l.width / (full || 1))
-    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full * fit, l.fontSize, time)
-    if (shown) ctx.fillText(shown, (-full * fit) / 2, 0, ctx.measureText(shown).width * fit)
+    const lines = l.text.split('\n'), widths = lines.map((line) => ctx.measureText(line).width)
+    const full = Math.max(...widths), fit = Math.min(1, l.width / (full || 1)), step = l.fontSize * l.lineHeight
+    let left = anim === 'typewriter'
+      ? Math.floor([...l.text].length * progress(age, Math.min(1.5, l.outPoint - l.inPoint)))
+      : Infinity
+    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full * fit, l.fontSize + step * (lines.length - 1), time)
+    lines.forEach((line, i) => {
+      const chars = [...line], shown = chars.slice(0, Math.max(0, left)).join('')
+      left -= chars.length + 1
+      if (shown) ctx.fillText(shown, (-widths[i] * fit) / 2, (i - (lines.length - 1) / 2) * step, ctx.measureText(shown).width * fit)
+    })
   }
   ctx.restore()
 }
@@ -231,7 +245,7 @@ function drawTilted(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale
   // half size of the flat picture, with room for strokes, blur and text presets
   const pad = (l.stroke ? l.strokeWidth : 0) + l.blur * 3 + (l.type === 'text' && l.textAnim === 'fadeUp' ? 80 : 0) + 4
   const halfW = (l.width / 2) * 1.15 + pad
-  const halfH = (Math.max(l.height, l.type === 'text' ? l.fontSize * 1.4 : 0) / 2) * 1.15 + pad
+  const halfH = (Math.max(l.height, l.type === 'text' ? l.fontSize * (1.4 + (l.text.split('\n').length - 1) * l.lineHeight) : 0) / 2) * 1.15 + pad
   const res = Math.min(l.scale * scale * zoom, 1024 / Math.max(halfW, halfH)) // capped to save memory
   if (res <= 0) return
   const tw = Math.ceil(halfW * 2 * res), th = Math.ceil(halfH * 2 * res)

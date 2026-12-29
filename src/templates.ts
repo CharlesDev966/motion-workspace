@@ -1,3 +1,4 @@
+import { isBlank } from './backdrops'
 import type { Bezier, Keyframe } from './animate'
 import { replaceProject } from './history'
 import { makeLayer, useStore, type Layer, type LayerType } from './store'
@@ -62,7 +63,7 @@ export const templates = [
 /** Replace the project with a fresh copy of a template. Returns false if the user cancels. */
 export function loadTemplate({ width, height, duration, preview, build }: (typeof templates)[number]) {
   const state = useStore.getState()
-  if (state.layers.length && !confirm('Replace the current project? Unsaved changes will be lost.')) return false
+  if (!isBlank(state.layers) && !confirm('Replace the current project? Unsaved changes will be lost.')) return false
   state.setAudio(null)
   replaceProject({
     width, height, duration, fps: 30, motionBlur: true, currentTime: preview, isPlaying: false, selectedId: null, selectedKey: null,

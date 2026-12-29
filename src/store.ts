@@ -18,6 +18,9 @@ export interface Layer {
   x: number; y: number // centre of the layer
   width: number; height: number; scale: number; rotation: number; opacity: number
   fill: string; text: string; fontSize: number
+  fontFamily: string; fontWeight: number; letterSpacing: number; lineHeight: number // text layers
+  stops: { color: string; pos: number }[] // multi-stop linear gradient; empty uses fill, fillMid, fill2
+  ribs: number // horizontal fluted-glass bars over a mesh; 0 is off
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
   keyframes: Keyframes
@@ -114,7 +117,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
+      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,

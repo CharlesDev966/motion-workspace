@@ -1,6 +1,6 @@
 import type { Layer } from './store'
 
-export interface Blob_ { color: string; x: number; y: number; radius: number } // x, y from the centre, in frame widths/heights
+export interface Blob_ { color: string; x: number; y: number; radius: number; hard?: boolean } // hard: a crisp orb rather than a soft aura; x, y from the centre, in frame widths/heights
 export const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 export const DEFAULT_BLOBS: Blob_[] = [
   { color: '#ff4a1c', x: 0.3, y: -0.2, radius: 0.45 },
@@ -37,7 +37,7 @@ export function meshFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: 
       const x = TILE / 2 + b.x * w * k, y = TILE / 2 + b.y * h * k
       const g = t.createRadialGradient(x, y, 0, x, y, Math.max(0.01, b.radius * side * k))
       // a long soft tail, so the clouds have no visible rim
-      for (const [stop, alpha] of [[0, 'ff'], [0.25, 'e6'], [0.5, '99'], [0.75, '38'], [1, '00']] as const) g.addColorStop(stop, b.color + alpha)
+      for (const [stop, alpha] of b.hard ? [[0, 'ff'], [0.82, 'ff'], [1, '00']] as const : [[0, 'ff'], [0.25, 'e6'], [0.5, '99'], [0.75, '38'], [1, '00']] as const) g.addColorStop(stop, b.color + alpha)
       t.fillStyle = g
       t.fillRect(0, 0, TILE, TILE)
     }
@@ -67,4 +67,24 @@ export function grainTile() {
 export function releaseMesh() {
   if (tile) tile.width = tile.height = 0
   tile = cached = null
+}
+
+/** Fluted glass: each horizontal bar re-samples the mesh squeezed like a cylindrical lens, then gets a shadow and a highlight. */
+export function drawRibs(ctx: CanvasRenderingContext2D, pattern: CanvasPattern, half: number, ribs: number, height: number, reach: number) {
+  const bar = height / ribs, base = new DOMMatrix().translate(-half, -half).scale((half * 2) / TILE)
+  ctx.save()
+  ctx.clip()
+  ctx.shadowColor = 'transparent'
+  for (let i = Math.floor(-reach / bar); i * bar < reach; i++) {
+    const top = i * bar, mid = top + bar / 2
+    pattern.setTransform(new DOMMatrix().translate(0, mid).scale(1, 0.4).translate(0, -mid).multiply(base))
+    ctx.fillStyle = pattern
+    ctx.fillRect(-half, top, half * 2, bar + 0.5)
+    const shade = ctx.createLinearGradient(0, top, 0, top + bar)
+    for (const [stop, color] of [[0, '#00000080'], [0.35, '#00000000'], [0.75, '#ffffff24'], [1, '#00000066']] as const) shade.addColorStop(stop, color)
+    ctx.fillStyle = shade
+    ctx.fillRect(-half, top, half * 2, bar + 0.5)
+  }
+  ctx.restore()
+  pattern.setTransform(base) // the pattern is cached, so put it back
 }

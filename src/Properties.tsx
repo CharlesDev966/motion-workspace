@@ -3,6 +3,8 @@ import { Timer } from 'lucide-react'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
+import GradientEditor, { Range } from './GradientEditor'
+import { FONTS, nearestWeight, textBox } from './fonts'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-0.5 focus:border-sky-500 focus:outline-none'
@@ -59,6 +61,8 @@ export default function Properties() {
   const update = useStore((s) => s.update)
   const perspective = useStore((s) => s.perspective)
   const set = (patch: Parameters<typeof update>[1]) => layer && update(layer.id, patch)
+  // type settings also resize the box, so letters are never squeezed
+  const typeset = (patch: Partial<NonNullable<typeof layer>>) => set({ ...patch, ...textBox({ ...layer!, ...patch }) })
   return (
     <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
@@ -138,50 +142,51 @@ export default function Properties() {
                   </button>
                 ))}
               </div>
-              {layer.fillType === 'mesh' ? (
+              {layer.fillType === 'solid' ? (
+                <label className="flex items-center gap-2">
+                  <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Fill color</span>
+                  <input type="color" value={layer.fill} onChange={(e) => set({ fill: e.target.value })} className="h-6 w-full bg-transparent" />
+                </label>
+              ) : <GradientEditor layer={layer} set={set} />}
+              {layer.fillType === 'mesh' && (
                 <>
-                  <label className="flex items-center gap-2">
-                    <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Base color</span>
-                    <input type="color" value={layer.baseColor} onChange={(e) => set({ baseColor: e.target.value })} className="h-6 w-full bg-transparent" />
-                  </label>
-                  {layer.blobs.map((b, i) => {
-                    const edit = (change: Partial<typeof b>) => set({ blobs: layer.blobs.map((o, j) => (j === i ? { ...o, ...change } : o)) })
-                    return (
-                      <div key={i} className="flex items-center gap-2">
-                        <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Aura {i + 1}</span>
-                        <input type="color" aria-label={`Aura ${i + 1} color`} value={b.color} onChange={(e) => edit({ color: e.target.value })} className="h-6 w-10 shrink-0 bg-transparent" />
-                        <input type="range" aria-label={`Aura ${i + 1} size`} className="min-w-0 flex-1 accent-sky-500" min={0.1} max={0.75} step={0.01} value={b.radius} onChange={(e) => edit({ radius: Number(e.target.value) })} />
-                      </div>
-                    )
-                  })}
                   <label className="flex items-center gap-2">
                     <input type="checkbox" checked={layer.flow} onChange={(e) => set({ flow: e.target.checked })} /> Animated Drift
                   </label>
                   {layer.flow && <Num label="Speed ×" value={layer.driftSpeed} min={0.1} max={3} step={0.1} onChange={(driftSpeed) => set({ driftSpeed })} />}
                 </>
-              ) : ([['fill', layer.fillType === 'gradient' ? 'Color 1' : 'Fill color'], ...(layer.fillType === 'gradient'
-                ? [...(layer.fillMid ? [['fillMid', 'Middle color'] as const] : []), ['fill2', 'Color 2'] as const] : [])] as const).map(([name, label]) => (
-                <label key={name} className="flex items-center gap-2">
-                  <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
-                  <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-6 w-full bg-transparent" />
-                </label>
-              ))}
-              {(layer.type === 'rect' || layer.type === 'circle') && <Num label="Film Grain %" value={layer.grain} min={0} max={100} onChange={(grain) => set({ grain })} />}
+              )}
+              {(layer.type === 'rect' || layer.type === 'circle') && <Range label="Film Grain %" value={layer.grain} min={0} max={100} onChange={(grain) => set({ grain })} />}
               {layer.fillType === 'gradient' && (
                 <div className="flex items-center gap-2">
                   <Stopwatch id={layer.id} label="Gradient angle" props={['gradientAngle']} />
                   <div className="flex-1"><Num label="Angle °" value={layer.gradientAngle} min={0} max={360} onChange={(gradientAngle) => set({ gradientAngle })} /></div>
                 </div>
               )}
+              {layer.fillType === 'gradient' && <Range label="Angle" value={layer.gradientAngle} min={0} max={360} onChange={(gradientAngle) => set({ gradientAngle })} />}
             </>
           )}
           {layer.type === 'text' && (
             <>
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text</span>
-                <input className={input} value={layer.text} onChange={(e) => set({ text: e.target.value })} />
+                <textarea rows={2} className={input} value={layer.text} onChange={(e) => typeset({ text: e.target.value })} />
               </label>
-              <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => set({ fontSize })} />
+              <label className="flex items-center gap-2">
+                <span className="w-24 shrink-0 text-neutral-400">Font</span>
+                <select className={input} value={layer.fontFamily} onChange={(e) => typeset({ fontFamily: e.target.value, fontWeight: nearestWeight(e.target.value, layer.fontWeight) })}>
+                  {Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="w-24 shrink-0 text-neutral-400">Weight</span>
+                <select className={input} value={nearestWeight(layer.fontFamily, layer.fontWeight)} onChange={(e) => typeset({ fontWeight: Number(e.target.value) })}>
+                  {(FONTS[layer.fontFamily] ?? [layer.fontWeight]).map((w) => <option key={w}>{w}</option>)}
+                </select>
+              </label>
+              <Range label="Letter spacing" value={layer.letterSpacing} min={-20} max={40} step={0.5} onChange={(letterSpacing) => typeset({ letterSpacing })} />
+              <Range label="Line Height" value={layer.lineHeight} min={0.7} max={2} step={0.01} onChange={(lineHeight) => typeset({ lineHeight })} />
+              <Num label="Font size" value={layer.fontSize} min={1} onChange={(fontSize) => typeset({ fontSize })} />
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Animation</span>
                 <select className={input} value={layer.textAnim} onChange={(e) => set({ textAnim: e.target.value as TextAnim })}>

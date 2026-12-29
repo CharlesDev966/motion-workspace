@@ -27,6 +27,28 @@ const isBackdrop = (l: Layer, i: number) => l.backdrop || (i === 0 && l.type ===
 export const findBackdrop = (layers: Layer[]) => layers.find(isBackdrop)
 
 const blob = (color: string, x: number, y: number, radius: number): Blob_ => ({ color, x, y, radius })
+const stop = (color: string, pos: number) => ({ color, pos })
+const aura = (name: string, baseColor: string, grain: number, ribs: number, ...blobs: Blob_[]) =>
+  ({ name, look: { fillType: 'mesh', baseColor, grain, ribs, blobs } as Partial<Layer> })
+
+export const EDITORIAL: { name: string; look: Partial<Layer> }[] = [
+  { name: 'Tangerine Glow', look: { fillType: 'gradient', gradientAngle: 60, grain: 18, fill: '#ffe6c7', fill2: '#3d1103',
+    stops: [stop('#ffe6c7', 0), stop('#ffa53d', 0.25), stop('#ff6a13', 0.5), stop('#c23a06', 0.73), stop('#3d1103', 1)] } },
+  aura('Collision Cobalt Aura', '#f8fafc', 28, 0, blob('#1e40af', 0.2, 0.12, 0.42), blob('#3b82f6', -0.22, -0.14, 0.38)),
+  aura('Recall Violet Glow', '#09090b', 28, 0, blob('#6d28d9', 0, 0.3, 0.55), blob('#c084fc', 0, 0.42, 0.28)),
+  aura('Void Smoked Indigo', '#eceae4', 40, 0, blob('#18181b', 0.16, 0.1, 0.4), blob('#6366f1', -0.18, -0.08, 0.42)),
+  aura('Fluted Solar Orb', '#0b0b0c', 20, 18, blob('#ff5e1a', 0, 0, 0.42), { ...blob('#ff5e1a', 0, 0, 0.2), hard: true }, blob('#fff3e0', 0, -0.05, 0.17)),
+]
+
+/** The canvas the editor opens with. While untouched it counts as empty, so nothing asks before replacing it. */
+let startup: Layer | undefined
+export function applyStartupBackdrop() {
+  applyBackdrop(EDITORIAL[0].look, false)
+  startup = useStore.getState().layers[0]
+  useStore.setState({ past: [], future: [] })
+}
+export const isBlank = (layers: Layer[]) => !layers.length || (layers.length === 1 && layers[0] === startup)
+
 const mesh = (name: string, baseColor: string, grain: number, ...blobs: Blob_[]) => ({ name, baseColor, grain, blobs })
 
 export const MESHES = [
@@ -53,6 +75,7 @@ export function applyBackdrop(look: Partial<Layer>, flow: boolean) {
     name: 'Backdrop', backdrop: true, locked: true, visible: true, parentId: '',
     x: width / 2, y: height / 2, width: width * BLEED, height: height * BLEED,
     inPoint: 0, outPoint: duration, keyframes,
+    stops: [], ribs: 0, fillMid: '',
     ...look, flow,
   }
   const rest = layers.filter((l) => l.id !== old?.id)

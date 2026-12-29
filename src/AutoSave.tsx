@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { applyProject, serializeProject } from './project'
+import { isBlank } from './backdrops'
 import { useStore } from './store'
 
 const KEY = 'cloudie_motion_autosave', DELAY = 3000
@@ -38,7 +39,7 @@ export default function AutoSave() {
   }, [])
 
   const choose = (restore: boolean) => {
-    if (restore && useStore.getState().layers.length && !confirm('Replace what is on screen with the previous session?')) return
+    if (restore && !isBlank(useStore.getState().layers) && !confirm('Replace what is on screen with the previous session?')) return
     paused.current = false
     try {
       if (restore) applyProject(saved)
@@ -48,7 +49,7 @@ export default function AutoSave() {
       return alert(`Could not restore: ${(e as Error).message}`)
     }
     // save whatever is now on screen
-    try { if (useStore.getState().layers.length) localStorage.setItem(KEY, serializeProject()) } catch { setFailed(true) }
+    try { if (!isBlank(useStore.getState().layers)) localStorage.setItem(KEY, serializeProject()) } catch { setFailed(true) }
     setSaved(null)
   }
 

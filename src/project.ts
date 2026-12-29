@@ -1,6 +1,7 @@
 import { isDescendant } from './transform'
 import { PROPS, EASINGS, type Keyframes } from './animate'
 import { cleanSize, replaceProject } from './history'
+import { isBlank } from './backdrops'
 import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
 
@@ -28,15 +29,21 @@ function readLayer(raw: Record<string, unknown>): Layer {
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
-    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
+    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
   if (Array.isArray(raw.points))
     layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
   // a bad colour string would make the canvas throw, so these are checked one by one
   if (!isColor(layer.baseColor)) layer.baseColor = '#000000'
   if (Array.isArray(raw.blobs))
-    layer.blobs = raw.blobs.filter((b) => isColor(b?.color) && [b.x, b.y, b.radius].every(Number.isFinite)).slice(0, 6)
-      .map(({ color, x, y, radius }) => ({ color, x, y, radius }))
+    layer.blobs = raw.blobs.filter((b) => isColor(b?.color) && [b.x, b.y, b.radius].every(Number.isFinite)).slice(0, 8)
+      .map(({ color, x, y, radius, hard }) => ({ color, x, y, radius, hard: hard === true }))
+  if (Array.isArray(raw.stops))
+    layer.stops = raw.stops.filter((s) => isColor(s?.color) && Number.isFinite(s.pos)).slice(0, 8)
+      .map(({ color, pos }) => ({ color, pos: Math.min(1, Math.max(0, pos)) }))
+  // projects saved before typography controls keep their old look
+  if (raw.fontFamily === undefined) Object.assign(layer, { fontFamily: 'Inter', fontWeight: 600, letterSpacing: 0, lineHeight: 1.2 })
+  layer.ribs = Math.min(60, Math.max(0, layer.ribs))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {
     const keys = Array.isArray(saved[prop]) ? saved[prop]!.filter((k) =>
@@ -68,7 +75,7 @@ export function applyProject(data: any) {
 export async function loadProject(file: File) {
   try {
     const data = JSON.parse(await file.text())
-    if (useStore.getState().layers.length && !confirm('Replace the current project? Unsaved changes will be lost.')) return
+    if (!isBlank(useStore.getState().layers) && !confirm('Replace the current project? Unsaved changes will be lost.')) return
     applyProject(data)
   } catch (e) {
     alert(`Could not load that file: ${(e as Error).message}`)
