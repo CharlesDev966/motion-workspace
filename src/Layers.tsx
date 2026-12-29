@@ -2,7 +2,7 @@ import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, T
 import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
 import { isDescendant } from './transform'
-import { useStore } from './store'
+import { useStore, type Matte } from './store'
 
 const icons = { rect: Square, circle: Circle, text: Type, image: Image }
 
@@ -62,6 +62,14 @@ export default function Layers() {
                 </select>
               </label>
               </div>
+              <label className="flex basis-full items-center gap-1 pl-5 text-[10px] text-neutral-500" onClick={(e) => e.stopPropagation()}>
+                Track Matte
+                <select value={l.matte} disabled={l.locked || layers.at(-1)?.id === l.id} onChange={(e) => update(l.id, { matte: e.target.value as Matte })}
+                  className="min-w-0 flex-1 rounded border border-[#2a2a2a] bg-[#121212] text-neutral-300 disabled:opacity-40">
+                  <option value="none">None</option><option value="alpha">Alpha Matte Above</option><option value="inverted">Alpha Inverted Above</option>
+                </select>
+              </label>
+              {(layers[layers.indexOf(l) - 1]?.matte ?? 'none') !== 'none' && <span className="basis-full pl-5 text-[10px] text-sky-400">Matte for the layer below</span>}
             </li>
           )
         })}

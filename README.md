@@ -28,6 +28,9 @@ npm run dev
 - **Motion Blur** needs the toolbar switch and the layer's wind icon. It is skipped in Half preview and kept in export.
 - Dragging a layer snaps to the composition centre lines and edges.
 - Press the **?** button for all keyboard shortcuts.
+- **Track Matte** cuts a layer with the alpha of the layer directly above it, which is then hidden.
+- Shapes and text can use a linear gradient with a keyframeable angle.
+- **Templates** loads a lower third, social promo card or text reveal.
 - The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 

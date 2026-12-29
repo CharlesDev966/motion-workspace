@@ -68,10 +68,30 @@ export default function Properties() {
             <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
           </div>
           <h3 className="pt-3 font-semibold">Appearance</h3>
-          {layer.type !== 'image' && <label className="flex items-center gap-2">
-            <span className="w-20 text-neutral-400">Fill color</span>
-            <input type="color" value={layer.fill} onChange={(e) => set({ fill: e.target.value })} className="h-7 w-full bg-transparent" />
-          </label>}
+          {layer.type !== 'image' && (
+            <>
+              <div className="flex gap-1">
+                {([['solid', 'Solid Color'], ['gradient', 'Linear Gradient']] as const).map(([fillType, label]) => (
+                  <button key={fillType} type="button" aria-pressed={layer.fillType === fillType} onClick={() => set({ fillType })}
+                    className="flex-1 rounded border border-[#2a2a2a] py-1 aria-pressed:border-sky-500 aria-pressed:text-sky-400">
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {(layer.fillType === 'gradient' ? [['fill', 'Color 1'], ['fill2', 'Color 2']] as const : [['fill', 'Fill color']] as const).map(([name, label]) => (
+                <label key={name} className="flex items-center gap-2">
+                  <span className="w-20 text-neutral-400">{label}</span>
+                  <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-7 w-full bg-transparent" />
+                </label>
+              ))}
+              {layer.fillType === 'gradient' && (
+                <div className="flex items-center gap-2">
+                  <Stopwatch id={layer.id} label="Gradient angle" props={['gradientAngle']} />
+                  <div className="flex-1"><Num label="Angle °" value={layer.gradientAngle} min={0} max={360} onChange={(gradientAngle) => set({ gradientAngle })} /></div>
+                </div>
+              )}
+            </>
+          )}
           {layer.type === 'text' && (
             <>
               <label className="flex items-center gap-2">

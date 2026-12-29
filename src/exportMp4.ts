@@ -1,5 +1,5 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
-import { renderCanvas } from './render'
+import { releaseScratch, renderCanvas } from './render'
 import { encodeAudio, type EncodedAudio } from './exportAudio'
 import type { Layer } from './store'
 
@@ -79,6 +79,7 @@ export async function exportMp4({ layers, width, height, fps, duration, motionBl
     return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), silent: !sound }
   } finally {
     if (encoder.state !== 'closed') encoder.close()
+    releaseScratch()
     canvas.width = canvas.height = 0 // release the pixel buffer
   }
 }

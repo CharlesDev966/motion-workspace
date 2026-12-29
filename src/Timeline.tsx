@@ -14,7 +14,7 @@ function timecode(t: number, fps: number) {
     .map((n) => String(n).padStart(2, '0')).join(':')
 }
 
-const names = { x: 'Position X', y: 'Position Y', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity', blur: 'Blur', shadowBlur: 'Shadow blur' }
+const names = { x: 'Position X', y: 'Position Y', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity', blur: 'Blur', shadowBlur: 'Shadow blur', gradientAngle: 'Gradient angle' }
 
 function SelectedKey() {
   const ref = useStore((s) => s.selectedKey)

@@ -8,6 +8,7 @@ export interface Audio_ { file?: File; name: string; url: string; peaks: number[
 export type Mask = 'none' | 'circle' | 'rounded' | 'star'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
+export type Matte = 'none' | 'alpha' | 'inverted'
 export type LayerType = 'rect' | 'circle' | 'text' | 'image'
 export interface Layer {
   id: string; name: string; type: LayerType
@@ -21,6 +22,9 @@ export interface Layer {
   textAnim: TextAnim
   mask: Mask
   motionBlur: boolean
+  matte: Matte // uses the layer directly above as its matte
+  fillType: 'solid' | 'gradient'
+  fill2: string; gradientAngle: number
   parentId: string
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
@@ -88,7 +92,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, parentId: '', blur: 0, blend: 'normal',
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }

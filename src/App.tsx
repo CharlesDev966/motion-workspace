@@ -11,6 +11,7 @@ import Properties from './Properties'
 import Timeline from './Timeline'
 import ExportModal from './ExportModal'
 import Shortcuts from './Shortcuts'
+import Templates from './Templates'
 import { supportsWebCodecs } from './exportMp4'
 import { importAudio, importImage } from './media'
 
@@ -26,6 +27,7 @@ export default function App() {
   const motionBlur = useStore((s) => s.motionBlur)
   const [exporting, setExporting] = useState(false)
   const [help, setHelp] = useState(false)
+  const [picking, setPicking] = useState(false)
   const closeExport = useCallback(() => setExporting(false), [])
   const startExport = () => {
     useStore.getState().setPlaying(false)
@@ -65,6 +67,9 @@ export default function App() {
             if (file) void loadProject(file)
           }} />
         </label>
+        <button onClick={() => setPicking(true)} className="rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
+          Templates
+        </button>
         <Composition />
         <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always full resolution."
           className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">
@@ -92,6 +97,7 @@ export default function App() {
       <Properties />
       <Timeline />
       {help && <Shortcuts onClose={() => setHelp(false)} />}
+      {picking && <Templates onClose={() => setPicking(false)} />}
       {exporting && <ExportModal onClose={closeExport} />}
     </div>
   )
