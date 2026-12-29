@@ -1,9 +1,12 @@
-import { Circle, Square, Type } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Circle, Download, Square, Type } from 'lucide-react'
 import { COMP, useStore, type LayerType } from './store'
 import Layers from './Layers'
 import Viewport from './Viewport'
 import Properties from './Properties'
 import Timeline from './Timeline'
+import ExportModal from './ExportModal'
+import { supportsWebCodecs } from './exportMp4'
 
 const tools: [LayerType, string, typeof Square][] = [
   ['rect', 'Add Rectangle', Square], ['text', 'Add Text', Type], ['circle', 'Add Circle', Circle],
@@ -11,6 +14,13 @@ const tools: [LayerType, string, typeof Square][] = [
 
 export default function App() {
   const add = useStore((s) => s.add)
+  const [exporting, setExporting] = useState(false)
+  const closeExport = useCallback(() => setExporting(false), [])
+  const startExport = () => {
+    useStore.getState().setPlaying(false)
+    if (supportsWebCodecs()) setExporting(true)
+    else alert('MP4 export needs WebCodecs, which this browser does not support. Try the latest Chrome or Edge, on localhost or HTTPS.')
+  }
   const fps = useStore((s) => s.fps)
   const duration = useStore((s) => s.duration)
   return (
@@ -25,11 +35,15 @@ export default function App() {
         <p className="ml-auto text-neutral-400">
           Composition: {COMP.width}x{COMP.height}, {fps}fps, {duration}s
         </p>
+        <button onClick={startExport} className="flex items-center gap-1.5 rounded bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">
+          <Download size={14} /> Export MP4
+        </button>
       </header>
       <Layers />
       <Viewport />
       <Properties />
       <Timeline />
+      {exporting && <ExportModal onClose={closeExport} />}
     </div>
   )
 }

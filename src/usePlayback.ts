@@ -25,6 +25,7 @@ export function usePlayback() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       const t = e.target as HTMLElement
       if (t.matches('textarea, input:not([type=color])')) return
       const { selectedKey, removeKey } = useStore.getState()

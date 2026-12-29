@@ -2,14 +2,19 @@ import { getAnimatedLayerState } from './animate'
 import { COMP, isActive, type Layer } from './store'
 
 /** Pure drawing: output depends only on the arguments. */
-export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number) {
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string) {
   const { width: W, height: H } = COMP
   ctx.clearRect(0, 0, W, H)
-  for (let y = 0; y < H; y += 40)
-    for (let x = 0; x < W; x += 40) {
-      ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
-      ctx.fillRect(x, y, 40, 40)
-    }
+  if (background) { // solid colour for export
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, W, H)
+  } else { // editor checkerboard
+    for (let y = 0; y < H; y += 40)
+      for (let x = 0; x < W; x += 40) {
+        ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
+        ctx.fillRect(x, y, 40, 40)
+      }
+  }
   for (const layer of layers) {
     const l = getAnimatedLayerState(layer, currentTime)
     if (!isActive(l, currentTime)) continue
