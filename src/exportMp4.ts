@@ -3,13 +3,13 @@ import { renderCanvas } from './render'
 import type { Layer } from './store'
 
 interface Options {
-  layers: Layer[]; width: number; height: number; fps: number; duration: number
+  layers: Layer[]; width: number; height: number; fps: number; duration: number; motionBlur: boolean
   signal: AbortSignal; onProgress: (ratio: number) => void
 }
 
 export const supportsWebCodecs = () => 'VideoEncoder' in window && 'VideoFrame' in window
 
-export async function exportMp4({ layers, width, height, fps, duration, signal, onProgress }: Options): Promise<Blob> {
+export async function exportMp4({ layers, width, height, fps, duration, motionBlur, signal, onProgress }: Options): Promise<Blob> {
   // H.264 High, then Main, then Baseline (all level 4.0)
   let config: VideoEncoderConfig | undefined
   const level = width * height > 1920 * 1088 ? '33' : fps > 30 ? '2a' : '28'
@@ -39,7 +39,7 @@ export async function exportMp4({ layers, width, height, fps, duration, signal, 
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted()
       if (failure) throw failure
-      renderCanvas(ctx, layers, frame / fps, '#000000')
+      renderCanvas(ctx, layers, frame / fps, '#000000', 1, motionBlur)
       const video = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / fps), duration: Math.round(1e6 / fps) })
       encoder.encode(video, { keyFrame: frame % (fps * 2) === 0 })
       video.close()

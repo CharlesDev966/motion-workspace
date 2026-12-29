@@ -24,6 +24,9 @@ npm run dev
 - Save/Load Project uses `.json`. Images and audio are not embedded; re-pick them with **Relink File**.
 - Click the composition label for size and duration presets.
 - Pick a **Parent** on a layer row; the child follows its position, scale and rotation.
+- Select a keyframe to shape the curve to the next one in Properties (drag the two handles or pick a preset).
+- **Motion Blur** needs the toolbar switch and the layer's wind icon. It is skipped in Half preview and kept in export.
+- Dragging a layer snaps to the composition centre lines and edges.
 - The camera button saves the current frame as PNG.
 - Drag rows in the Layers panel to reorder.
 

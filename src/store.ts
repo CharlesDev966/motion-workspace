@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { isDescendant, reparent } from './transform'
-import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, type Prop } from './animate'
+import { EASINGS, PROPS, getAnimatedLayerState, type Bezier, type Keyframe, type Keyframes, type Prop } from './animate'
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
@@ -20,6 +20,7 @@ export interface Layer {
   img?: HTMLImageElement
   textAnim: TextAnim
   mask: Mask
+  motionBlur: boolean
   parentId: string
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
@@ -34,6 +35,9 @@ interface State {
   future: Layer[][]
   previewScale: 1 | 0.5
   togglePreview: () => void
+  motionBlur: boolean // master switch; a layer also needs its own
+  toggleMotionBlur: () => void
+  setCurve: (key: KeyRef, bezier: Bezier) => void
   duplicate: (id: string) => void
   audio: Audio_ | null
   setAudio: (audio: Audio_ | null) => void
@@ -84,7 +88,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', parentId: '', blur: 0, blend: 'normal',
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }
@@ -92,6 +96,19 @@ export function makeLayer(type: LayerType): Layer {
 export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
   previewScale: 1,
+  motionBlur: true,
+  toggleMotionBlur: () => set((s) => ({ motionBlur: !s.motionBlur })),
+  setCurve: (ref, bezier) => set((s) => {
+    const time = s.layers.find((l) => l.id === ref.layerId)?.keyframes[ref.prop]?.find((k) => k.id === ref.id)?.time
+    if (time === undefined) return s
+    // Position X and Y on the same frame share one curve, so motion paths don't bend by accident
+    const props: Prop[] = ref.prop === 'x' || ref.prop === 'y' ? ['x', 'y'] : [ref.prop]
+    let layers = s.layers
+    for (const prop of props)
+      layers = editKeys(layers, { ...ref, prop }, (keys) => keys.map((k) =>
+        frameOf(k.time, s.fps) === frameOf(time, s.fps) ? { ...k, bezier } : k))
+    return { layers }
+  }),
   width: 1920, height: 1080,
   setParent: (id, parentId) => set((s) => {
     if (parentId && isDescendant(s.layers, parentId, id)) return s // would make a loop
@@ -162,7 +179,7 @@ export const useStore = create<State>()((set, get) => ({
   })),
   cycleEasing: (ref) => set((s) => ({
     layers: editKeys(s.layers, ref, (keys) => keys.map((k) => k.id === ref.id
-      ? { ...k, easing: EASINGS[(EASINGS.indexOf(k.easing) + 1) % EASINGS.length] } : k)),
+      ? { ...k, bezier: undefined, easing: EASINGS[(EASINGS.indexOf(k.easing) + 1) % EASINGS.length] } : k)),
   })),
   layers: [], selectedId: null, currentTime: 0,
   add: (type, extra) => set((s) => {

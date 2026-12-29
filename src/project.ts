@@ -4,10 +4,10 @@ import { cleanSize, replaceProject } from './history'
 import { makeLayer, useStore, type Layer } from './store'
 
 export function saveProject() {
-  const { layers, width, height, fps, duration, audio } = useStore.getState()
+  const { layers, width, height, fps, duration, audio, motionBlur } = useStore.getState()
   // media files are not embedded, only their layers' settings and names
   const data = {
-    app: 'motion-workspace', version: 1, composition: { width, height, fps, duration },
+    app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur },
     audio: audio && { name: audio.name },
     layers: layers.map(({ img: _img, ...layer }) => layer),
   }
@@ -31,6 +31,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
     const keys = Array.isArray(saved[prop]) ? saved[prop]!.filter((k) =>
       typeof k?.id === 'string' && Number.isFinite(k.time) && Number.isFinite(k.value) && EASINGS.includes(k.easing)) : []
     if (keys.length) layer.keyframes[prop] = keys.sort((a, b) => a.time - b.time)
+      .map((k) => (Array.isArray(k.bezier) && k.bezier.length === 4 && k.bezier.every(Number.isFinite) ? k : { ...k, bezier: undefined }))
   }
   return layer
 }
@@ -50,7 +51,7 @@ export async function loadProject(file: File) {
     replaceProject({
       ...cleanSize(Number(width) || 1920, Number(height) || 1080),
       layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
-      currentTime: 0, isPlaying: false, selectedId: null, selectedKey: null,
+      currentTime: 0, isPlaying: false, motionBlur: data.composition?.motionBlur !== false, selectedId: null, selectedKey: null,
     })
   } catch (e) {
     alert(`Could not load that file: ${(e as Error).message}`)

@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { isActive, useStore, type Layer } from './store'
 import { parentFrame, toLocalPoint, worldState } from './transform'
 import { renderCanvas } from './render'
+import { snap, type Guide } from './snapping'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
 type Drag =
@@ -16,6 +17,8 @@ export default function Viewport() {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
+  const guides = useRef<Guide[]>([])
+  const redraw = useRef(() => {})
   /** composition pixels per screen pixel */
   const unit = () => {
     const { width } = useStore.getState()
@@ -25,7 +28,7 @@ export default function Viewport() {
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
     const draw = () => {
-      const { layers, selectedId, currentTime, previewScale, width, height } = useStore.getState()
+      const { layers, selectedId, currentTime, previewScale, motionBlur, width, height } = useStore.getState()
       // fit the composition inside the available space
       const fitScale = Math.min(box.current!.clientWidth / width, box.current!.clientHeight / height)
       el.style.width = `${width * fitScale}px`
@@ -35,7 +38,16 @@ export default function Viewport() {
         el.width = width * previewScale
         el.height = height * previewScale
       }
-      renderCanvas(ctx, layers, currentTime, undefined, previewScale)
+      renderCanvas(ctx, layers, currentTime, undefined, previewScale, motionBlur && previewScale === 1)
+      for (const g of guides.current) {
+        const w = unit(), at = Math.min((g.axis === 'x' ? width : height) - w, Math.max(w, g.at))
+        ctx.strokeStyle = g.center ? '#ff2bd6' : '#00e5ff'
+        ctx.lineWidth = w
+        ctx.beginPath()
+        if (g.axis === 'x') { ctx.moveTo(at, 0); ctx.lineTo(at, height) }
+        else { ctx.moveTo(0, at); ctx.lineTo(width, at) }
+        ctx.stroke()
+      }
       const found = layers.find((v) => v.id === selectedId)
       const l = found && worldState(found, layers, currentTime)
       if (!l || !isActive(l, currentTime)) return
@@ -57,6 +69,7 @@ export default function Viewport() {
       }
       ctx.beginPath(); ctx.arc(k.x, k.y, 6 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
     }
+    redraw.current = draw
     const fit = new ResizeObserver(draw)
     fit.observe(box.current!)
     const unsubscribe = useStore.subscribe(draw) // redraws without React re-renders
@@ -108,7 +121,12 @@ export default function Viewport() {
     }
     const l = d.layer
     let patch: Partial<Layer>
-    if (d.mode === 'move') patch = { x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }
+    if (d.mode === 'move') {
+      const { width, height } = useStore.getState()
+      const snapped = snap({ ...l, x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }, width, height, 8 * unit())
+      guides.current = snapped.guides // set before update(), which redraws
+      patch = { x: snapped.x, y: snapped.y }
+    }
     else if (d.mode === 'resize') patch = resize(l, d.sx, d.sy, p)
     else {
       const r = l.rotation + angle(l, p) - d.startAngle
@@ -122,7 +140,11 @@ export default function Viewport() {
     update(l.id, patch)
   }
 
-  const end = () => { drag.current = null }
+  const end = () => {
+    drag.current = null
+    guides.current = []
+    redraw.current()
+  }
 
   return (
     <main className="min-h-0 min-w-0 bg-[#121212] p-4">

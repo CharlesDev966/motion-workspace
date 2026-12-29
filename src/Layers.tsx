@@ -1,4 +1,4 @@
-import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
 import { isDescendant } from './transform'
@@ -48,7 +48,12 @@ export default function Layers() {
               <button aria-label="Delete layer" className="hover:text-red-400" onClick={(e) => { e.stopPropagation(); remove(l.id) }}>
                 <Trash2 size={14} />
               </button>
-              <label className="flex basis-full items-center gap-1 pl-5 text-[10px] text-neutral-500" onClick={(e) => e.stopPropagation()}>
+              <div className="flex basis-full items-center gap-1 pl-5" onClick={(e) => e.stopPropagation()}>
+              <button aria-label="Toggle motion blur" aria-pressed={l.motionBlur} title="Motion blur" disabled={l.locked}
+                onClick={() => update(l.id, { motionBlur: !l.motionBlur })}>
+                <Wind size={13} className={l.motionBlur ? 'text-sky-400' : 'text-neutral-600'} />
+              </button>
+              <label className="flex min-w-0 flex-1 items-center gap-1 text-[10px] text-neutral-500">
                 Parent
                 <select value={l.parentId} disabled={l.locked} onChange={(e) => setParent(l.id, e.target.value)}
                   className="min-w-0 flex-1 rounded border border-[#2a2a2a] bg-[#121212] text-neutral-300">
@@ -56,6 +61,7 @@ export default function Layers() {
                   {layers.filter((p) => !isDescendant(layers, p.id, l.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
+              </div>
             </li>
           )
         })}

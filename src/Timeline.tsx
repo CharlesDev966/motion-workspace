@@ -22,7 +22,7 @@ function SelectedKey() {
   if (!ref || !key) return null
   return (
     <div className="ml-auto flex items-center gap-3 text-neutral-400">
-      <span>{names[ref.prop]} keyframe: {key.easing}</span>
+      <span>{names[ref.prop]} keyframe: {key.bezier ? 'custom curve' : key.easing}</span>
       <button className="hover:text-red-400" onClick={() => useStore.getState().removeKey(ref)}>Delete keyframe</button>
     </div>
   )
@@ -39,7 +39,7 @@ function Diamond({ keyRef, data }: { keyRef: KeyRef; data: Keyframe }) {
   }
   return (
     <button aria-label={`Keyframe at ${timecode(data.time, fps)}`}
-      title={`${timecode(data.time, fps)}, ${data.easing}. Right-click to change easing.`}
+      title={`${timecode(data.time, fps)}, ${data.bezier ? 'custom curve' : data.easing}. Right-click to change easing.`}
       className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border ${selected ? 'border-white bg-amber-400' : 'border-neutral-900 bg-neutral-300'}`}
       style={{ left: `${(data.time / duration) * 100}%` }}
       onContextMenu={(e) => { e.preventDefault(); useStore.getState().selectKey(keyRef); useStore.getState().cycleEasing(keyRef) }}

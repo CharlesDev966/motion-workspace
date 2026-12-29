@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
+import CurveEditor from './CurveEditor'
 import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
@@ -43,7 +44,8 @@ export default function Properties() {
   return (
     <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
-      {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (
+      {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
+        <CurveEditor />
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-2 p-3 disabled:opacity-50">
           <h3 className="font-semibold">Transform</h3>
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
@@ -124,7 +126,7 @@ export default function Properties() {
             </>
           )}
         </fieldset>
-      )}
+      </>)}
     </aside>
   )
 }

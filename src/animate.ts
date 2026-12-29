@@ -4,20 +4,21 @@ export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowB
 export type Prop = (typeof PROPS)[number]
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]
-export interface Keyframe { id: string; time: number; value: number; easing: Easing }
+export type Bezier = [x1: number, y1: number, x2: number, y2: number]
+/** bezier, when set, overrides the named easing. */
+export interface Keyframe { id: string; time: number; value: number; easing: Easing; bezier?: Bezier }
 export type Keyframes = Partial<Record<Prop, Keyframe[]>>
 
 // cubic-bezier control points [x1, y1, x2, y2], as in CSS
-const curves: Record<Easing, [number, number, number, number]> = {
+export const curves: Record<Easing, Bezier> = {
   linear: [0, 0, 1, 1], easeIn: [0.42, 0, 1, 1], easeOut: [0, 0, 0.58, 1], easeInOut: [0.42, 0, 0.58, 1],
 }
 const bezier = (u: number, a: number, b: number) =>
   3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u ** 2 * b + u ** 3
 
-/** Eased progress for linear progress p (0..1): solve x(u) = p by bisection, return y(u). */
-export function ease(easing: Easing, p: number) {
-  if (easing === 'linear' || p <= 0 || p >= 1) return p
-  const [x1, y1, x2, y2] = curves[easing]
+/** Pure solver: eased progress for linear progress p (0..1). Finds x(u) = p by bisection, returns y(u). */
+export function cubicBezier([x1, y1, x2, y2]: Bezier, p: number) {
+  if (p <= 0 || p >= 1) return p
   let lo = 0, hi = 1
   for (let i = 0; i < 30; i++) {
     const mid = (lo + hi) / 2
@@ -33,7 +34,7 @@ function valueAt(keys: Keyframe[], t: number) {
   if (next === 0) return keys[0].value
   if (next < 0) return keys[keys.length - 1].value
   const a = keys[next - 1], b = keys[next]
-  return a.value + (b.value - a.value) * ease(a.easing, (t - a.time) / (b.time - a.time))
+  return a.value + (b.value - a.value) * cubicBezier(a.bezier ?? curves[a.easing], (t - a.time) / (b.time - a.time))
 }
 
 export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer {
@@ -42,5 +43,10 @@ export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer 
     const keys = layer.keyframes[prop]
     if (keys?.length) state[prop] = valueAt(keys, currentTime)
   }
+  // overshoot curves may pass the end values; keep results drawable
+  state.opacity = Math.min(1, Math.max(0, state.opacity))
+  state.scale = Math.max(0, state.scale)
+  state.blur = Math.max(0, state.blur)
+  state.shadowBlur = Math.max(0, state.shadowBlur)
   return state
 }

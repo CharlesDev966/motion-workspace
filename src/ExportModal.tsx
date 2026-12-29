@@ -9,9 +9,9 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     dialog.current!.showModal()
     const controller = new AbortController()
-    const { layers, width, height, fps, duration, setPlaying } = useStore.getState()
+    const { layers, width, height, fps, duration, motionBlur, setPlaying } = useStore.getState()
     setPlaying(false)
-    exportMp4({ layers, width, height, fps, duration, signal: controller.signal, onProgress: setProgress })
+    exportMp4({ layers, width, height, fps, duration, motionBlur, signal: controller.signal, onProgress: setProgress })
       .then((blob) => {
         if (controller.signal.aborted) return
         const url = URL.createObjectURL(blob)

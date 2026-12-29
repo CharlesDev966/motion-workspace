@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Image, Music, Square, Type } from 'lucide-react'
+import { Camera, Circle, Download, FolderOpen, Redo2, Save, Undo2, Wind, Image, Music, Square, Type } from 'lucide-react'
 import { useStore, type LayerType } from './store'
 import { redo, undo } from './history'
 import { loadProject, saveProject } from './project'
@@ -22,6 +22,7 @@ export default function App() {
   const canUndo = useStore((s) => s.past.length > 0)
   const canRedo = useStore((s) => s.future.length > 0)
   const previewScale = useStore((s) => s.previewScale)
+  const motionBlur = useStore((s) => s.motionBlur)
   const [exporting, setExporting] = useState(false)
   const closeExport = useCallback(() => setExporting(false), [])
   const startExport = () => {
@@ -66,6 +67,11 @@ export default function App() {
         <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always full resolution."
           className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">
           Preview: {previewScale === 1 ? 'Full' : 'Half'}
+        </button>
+        <button onClick={() => useStore.getState().toggleMotionBlur()} aria-pressed={motionBlur}
+          title="Motion blur for layers that have it switched on. Hidden in Half preview, kept in export."
+          className={`flex items-center gap-1.5 rounded border px-2 py-1 hover:bg-[#2a2a2a] ${motionBlur ? 'border-sky-500 text-sky-400' : 'border-[#2a2a2a] text-neutral-500'}`}>
+          <Wind size={14} /> Motion Blur
         </button>
         <button onClick={startExport} className="flex items-center gap-1.5 rounded bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">
           <Download size={14} /> Export MP4

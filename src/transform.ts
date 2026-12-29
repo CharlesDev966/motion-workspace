@@ -59,7 +59,8 @@ export function reparent(layer: Layer, parentId: string, layers: Layer[], t: num
         const at = getAnimatedLayerState(layer, time)
         const existing = layer.keyframes[axis]?.find((k) => k.time === time)
         const easing = existing?.easing ?? [...xs, ...ys].find((k) => k.time === time)!.easing
-        return { id: existing?.id ?? crypto.randomUUID(), time, easing, value: point(at.x, at.y)[axis] }
+        const bezier = (existing ?? [...xs, ...ys].find((k) => k.time === time))!.bezier
+        return { id: existing?.id ?? crypto.randomUUID(), time, easing, bezier, value: point(at.x, at.y)[axis] }
       })
   }
   return { ...layer, parentId, keyframes, ...point(layer.x, layer.y), scale: layer.scale * factor, rotation: layer.rotation + turn }
