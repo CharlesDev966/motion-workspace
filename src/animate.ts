@@ -2,7 +2,8 @@ import type { Layer } from './store'
 
 export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowBlur', 'gradientAngle',
   'trimStart', 'trimEnd', 'trimOffset', 'brightness', 'contrast', 'saturation', 'hue',
-  'rotateX', 'rotateY', 'z', 'panX', 'panY', 'zoom', 'tilt', 'maskScale'] as const
+  'rotateX', 'rotateY', 'z', 'panX', 'panY', 'zoom', 'tilt', 'maskScale',
+  'repCopies', 'repX', 'repY', 'repScale', 'repRotate', 'repRadius', 'repStart', 'repFalloff'] as const
 export type Prop = (typeof PROPS)[number]
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]

@@ -9,7 +9,7 @@ import { EASINGS, PROPS, getAnimatedLayerState, type Bezier, type Keyframe, type
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 import type { AnimBy, TextAnim } from './textAnim'
 export type { TextAnim }
-export interface Audio_ { file?: File; name: string; url: string; peaks: number[] }
+export interface Audio_ { file?: File; name: string; url: string; peaks: number[]; envelope?: number[] }
 export type Mask = 'none' | 'circle' | 'rounded' | 'star' | 'iris'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
@@ -23,6 +23,9 @@ export interface Layer {
   fontFamily: string; fontWeight: number; letterSpacing: number; lineHeight: number // text layers
   stops: { color: string; pos: number }[] // multi-stop linear gradient; empty uses fill, fillMid, fill2
   effects: Effect[] // the effects rack, applied in order
+  repeat: boolean; repMode: 'linear' | 'radial'; repCopies: number; repX: number; repY: number
+  repScale: number; repRotate: number; repRadius: number; repStart: number; repFalloff: number
+  react: boolean; reactTarget: 'scale' | 'glow' | 'bounce'; reactAmount: number
   ribs: number // horizontal fluted-glass bars over a mesh; 0 is off
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
@@ -121,7 +124,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000' }[type],
-      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], effects: [], ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
+      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], effects: [], repeat: false, repMode: 'linear', repCopies: 6, repX: 60, repY: 40, repScale: 0, repRotate: 0, repRadius: 300, repStart: 0, repFalloff: 50, react: false, reactTarget: 'scale', reactAmount: 100, ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,

@@ -1,3 +1,4 @@
+import { beatAt } from './motion'
 import { getAnimatedLayerState } from './animate'
 import { rotate, type Point } from './geometry'
 import { depthScale } from './three'
@@ -11,7 +12,7 @@ export function activeCamera(layers: Layer[], t: number): Lens | null {
   const found = layers.findLast((l) => l.type === 'camera' && isActive(l, t))
   if (!found) return null
   const c = getAnimatedLayerState(found, t)
-  return { panX: c.panX, panY: c.panY, zoom: c.zoom / 100, tilt: c.tilt }
+  return { panX: c.panX, panY: c.panY, zoom: (c.zoom / 100) * (c.react ? 1 + (0.15 * beatAt(t) * c.reactAmount) / 100 : 1), tilt: c.tilt }
 }
 
 /** The camera as one layer sees it. 3D layers with depth move more when near and less when far. */

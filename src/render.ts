@@ -1,4 +1,5 @@
 import { applyEffects, releaseEffects } from './effects'
+import { eachCopy, pulse } from './motion'
 import { drawText } from './textAnim'
 import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
@@ -307,17 +308,17 @@ const isMoving = (a: Layer, b: Layer, time: number) =>
 
 /** A layer at currentTime, with its motion-blur ghosts underneath. */
 function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], currentTime: number, scale: number, motionBlur: boolean, op?: GlobalCompositeOperation) {
-  const l = worldState(layer, layers, currentTime)
+  const l = pulse(worldState(layer, layers, currentTime), currentTime)
   const before = Math.max(l.inPoint, currentTime - SHUTTER)
   const camera = activeCamera(layers, currentTime)
   if (motionBlur && l.motionBlur && before < currentTime
     && (isMoving(l, worldState(layer, layers, before), currentTime) || cameraMoved(camera, activeCamera(layers, before)))) {
     for (let i = GHOSTS; i > 0; i--) { // oldest first, sharp layer drawn last
       const time = currentTime - (SHUTTER * i) / GHOSTS
-      if (time >= l.inPoint) drawLayer(ctx, worldState(layer, layers, time), time, scale, 0.25, op, activeCamera(layers, time))
+      if (time >= l.inPoint) eachCopy(pulse(worldState(layer, layers, time), time), (c) => drawLayer(ctx, c, time, scale, 0.25, op, activeCamera(layers, time)))
     }
   }
-  drawLayer(ctx, l, currentTime, scale, 1, op, camera)
+  eachCopy(l, (c) => drawLayer(ctx, c, currentTime, scale, 1, op, camera))
 }
 
 // one scratch canvas shared by track mattes and adjustment layers

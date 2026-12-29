@@ -4,6 +4,7 @@ import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
 import { TEXT_ANIMS, type AnimBy } from './textAnim'
+import MotionControls from './MotionControls'
 import EffectsRack from './EffectsRack'
 import GradientEditor, { Range } from './GradientEditor'
 import { FONTS, nearestWeight, textBox } from './fonts'
@@ -41,15 +42,15 @@ function Stopwatch({ id, label, props }: { id: string; label: string; props: Pro
 }
 
 /** Keyframeable slider row. */
-function Slide({ id, prop, label, value, max, unit, onChange }: {
-  id: string; prop: Prop; label: string; value: number; max: number; unit: string; onChange: (v: number) => void
+function Slide({ id, prop, label, value, max, unit, onChange, min = 0 }: {
+  min?: number; id: string; prop: Prop; label: string; value: number; max: number; unit: string; onChange: (v: number) => void
 }) {
   return (
     <div className="flex items-center gap-2">
       <Stopwatch id={id} label={label} props={[prop]} />
       <label className="flex min-w-0 flex-1 items-center gap-2">
         <span className="w-16 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
-        <input type="range" className="min-w-0 flex-1 accent-sky-500" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <input type="range" className="min-w-0 flex-1 accent-sky-500" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
         <span className="w-10 text-right tabular-nums">{Math.round(value)}{unit}</span>
       </label>
     </div>
@@ -262,6 +263,9 @@ export default function Properties() {
             </>
           )}
           </>)}
+          <MotionControls layer={layer} set={set} row={(prop, label, min, max, unit) => (
+            <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} min={min} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
+          )} />
           {layer.type !== 'camera' && (<>
           <h3 className="pt-1 font-semibold">Effects</h3>
 <EffectsRack layer={base!} />
