@@ -5,6 +5,7 @@ import { PROPS, type Keyframe } from './animate'
 import { togglePlay, usePlayback } from './usePlayback'
 import { importAudio } from './media'
 import { useAudio } from './useAudio'
+import Transitions from './Transitions'
 
 const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399', adjustment: '#94a3b8', path: '#22d3ee', camera: '#f472b6' }
 
@@ -16,7 +17,7 @@ function timecode(t: number, fps: number) {
 
 const names = { x: 'Position X', y: 'Position Y', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity', blur: 'Blur', shadowBlur: 'Shadow blur', gradientAngle: 'Gradient angle',
   trimStart: 'Trim start', trimEnd: 'Trim end', trimOffset: 'Trim offset', brightness: 'Brightness', contrast: 'Contrast', saturation: 'Saturation', hue: 'Hue rotate', rotateX: 'Rotate X', rotateY: 'Rotate Y', z: 'Z depth',
-  panX: 'Pan X', panY: 'Pan Y', zoom: 'Zoom', tilt: 'Tilt' }
+  maskScale: 'Iris size', panX: 'Pan X', panY: 'Pan Y', zoom: 'Zoom', tilt: 'Tilt' }
 
 function SelectedKey() {
   const ref = useStore((s) => s.selectedKey)
@@ -71,6 +72,7 @@ function Controls() {
         {isPlaying ? <Pause size={15} /> : <Play size={15} />}
       </button>
       <output className="text-sm tabular-nums text-sky-400">{time}</output>
+      <Transitions />
       <SelectedKey />
     </div>
   )

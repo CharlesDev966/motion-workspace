@@ -2,7 +2,7 @@ import type { Layer } from './store'
 
 export const PROPS = ['x', 'y', 'scale', 'rotation', 'opacity', 'blur', 'shadowBlur', 'gradientAngle',
   'trimStart', 'trimEnd', 'trimOffset', 'brightness', 'contrast', 'saturation', 'hue',
-  'rotateX', 'rotateY', 'z', 'panX', 'panY', 'zoom', 'tilt'] as const
+  'rotateX', 'rotateY', 'z', 'panX', 'panY', 'zoom', 'tilt', 'maskScale'] as const
 export type Prop = (typeof PROPS)[number]
 export const EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
 export type Easing = (typeof EASINGS)[number]
@@ -50,11 +50,13 @@ export function getAnimatedLayerState(layer: Layer, currentTime: number): Layer 
   state.scale = Math.max(0, state.scale)
   state.blur = Math.max(0, state.blur)
   state.shadowBlur = Math.max(0, state.shadowBlur)
-  for (const p of ['rotateX', 'rotateY'] as const) state[p] = Math.min(85, Math.max(-85, state[p]))
+  for (const p of ['rotateX', 'rotateY'] as const) state[p] = Math.min(90, Math.max(-90, state[p]))
   state.z = Math.min(500, Math.max(-500, state.z))
   state.trimStart = Math.min(100, Math.max(0, state.trimStart))
   state.trimEnd = Math.min(100, Math.max(0, state.trimEnd))
-  for (const p of ['brightness', 'contrast', 'saturation'] as const) state[p] = Math.min(200, Math.max(0, state[p]))
+  for (const p of ['contrast', 'saturation'] as const) state[p] = Math.min(200, Math.max(0, state[p]))
+  state.brightness = Math.min(300, Math.max(0, state.brightness)) // room for flashes
+  state.maskScale = Math.min(100, Math.max(0, state.maskScale))
   state.zoom = Math.min(800, Math.max(10, state.zoom))
   return state
 }

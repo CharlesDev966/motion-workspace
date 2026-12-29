@@ -8,7 +8,7 @@ import { EASINGS, PROPS, getAnimatedLayerState, type Bezier, type Keyframe, type
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
 export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
 export interface Audio_ { file?: File; name: string; url: string; peaks: number[] }
-export type Mask = 'none' | 'circle' | 'rounded' | 'star'
+export type Mask = 'none' | 'circle' | 'rounded' | 'star' | 'iris'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type Matte = 'none' | 'alpha' | 'inverted'
@@ -34,6 +34,7 @@ export interface Layer {
   fillType: 'solid' | 'gradient' | 'mesh'
   baseColor: string; blobs: Blob_[]; driftSpeed: number // mesh fill; `flow` switches the drift on
   grain: number // percent, rectangles and ellipses
+  maskScale: number // percent, iris mask only: 100 shows the whole layer
   fill2: string; gradientAngle: number
   fillMid: string // optional middle gradient colour; '' for two colours
   backdrop: boolean // full-bleed background, pinned to the bottom while locked
@@ -115,7 +116,7 @@ export function makeLayer(type: LayerType): Layer {
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000' }[type],
       text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
-      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
+      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }

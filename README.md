@@ -31,6 +31,7 @@ npm run dev
 - **Track Matte** cuts a layer with the alpha of the layer directly above it, which is then hidden.
 - Shapes and text can use a linear gradient with a keyframeable angle.
 - **Templates** loads a lower third, social promo card or text reveal.
+- **Transitions** (Timeline bar) writes match cuts, dissolves, 3D flips and iris wipes as editable keyframes.
 - **Add Path** draws a polyline or smooth curve that animates with Trim Paths.
 - **Add Camera** adds a keyframeable Pan, Zoom and Tilt camera with 3D parallax.
 - **Backdrops** applies one of 10 mesh auras (or 12 linear gradients) to a locked, oversized bottom layer, with Animated Drift and Film Grain.

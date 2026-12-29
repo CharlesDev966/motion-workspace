@@ -111,7 +111,7 @@ export default function Properties() {
           {layer.threeD && (
             <>
               <h3 className="pt-1 font-semibold">3D</h3>
-              {([['rotateX', 'Rotate X°', -85, 85], ['rotateY', 'Rotate Y°', -85, 85], ['z', 'Z Depth', -500, 500]] as const).map(([prop, label, min, max]) => (
+              {([['rotateX', 'Rotate X°', -90, 90], ['rotateY', 'Rotate Y°', -90, 90], ['z', 'Z Depth', -500, 500]] as const).map(([prop, label, min, max]) => (
                 <div key={prop} className="flex items-center gap-2">
                   <Stopwatch id={layer.id} label={label} props={[prop]} />
                   <div className="flex-1"><Num label={label} value={layer[prop]} min={min} max={max} onChange={(v) => set({ [prop]: v })} /></div>
@@ -196,8 +196,10 @@ export default function Properties() {
             <select className={input} value={layer.mask} onChange={(e) => set({ mask: e.target.value as Mask })}>
               <option value="none">None</option><option value="circle">Circle</option>
               <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
+              <option value="iris">Iris (animatable)</option>
             </select>
           </label>
+          {layer.mask === 'iris' && <Slide id={layer.id} prop="maskScale" label="Iris" value={layer.maskScale} max={100} unit="%" onChange={(maskScale) => set({ maskScale })} />}
           {(layer.type === 'rect' || layer.type === 'circle' || layer.type === 'path') && (
             <>
               {layer.type === 'path' ? (
@@ -237,7 +239,7 @@ export default function Properties() {
           </>)}
           {layer.type !== 'camera' && (<>
           <h3 className="pt-1 font-semibold">Effects</h3>
-          {([['brightness', 'Brightness', 200, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
+          {([['brightness', 'Brightness', 300, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
             <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
           ))}
           <div className="flex items-center gap-2">

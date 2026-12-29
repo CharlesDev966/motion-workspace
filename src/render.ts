@@ -14,9 +14,12 @@ const easeOutBack = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
 const progress = (t: number, seconds: number) => Math.min(1, Math.max(0, t / seconds))
 
 /** Path for a shape centred on the layer and sized to its bounds. */
-function maskPath(ctx: CanvasRenderingContext2D, mask: Layer['mask'], w: number, h: number) {
+function maskPath(ctx: CanvasRenderingContext2D, l: Layer) {
+  const { mask, width: w, height: h } = l
   ctx.beginPath()
-  if (mask === 'circle') ctx.arc(0, 0, Math.min(w, h) / 2, 0, Math.PI * 2)
+  // the iris reaches past the corners at 100%, with room for a stroke
+  if (mask === 'iris') ctx.arc(0, 0, (Math.hypot(w, h) / 2 + (l.stroke ? l.strokeWidth : 0)) * (l.maskScale / 100), 0, Math.PI * 2)
+  else if (mask === 'circle') ctx.arc(0, 0, Math.min(w, h) / 2, 0, Math.PI * 2)
   else if (mask === 'rounded') ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.15)
   else for (let i = 0; i < 10; i++) {
     const angle = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 0.22 : 0.5
@@ -151,7 +154,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   if (filter) ctx.filter = filter // left untouched otherwise; restore() resets it
   if (l.shadow && !matte && !draft) castShadow(ctx, l, scale * zoom, view?.tilt)
   if (l.mask !== 'none') {
-    maskPath(ctx, l.mask, l.width, l.height)
+    maskPath(ctx, l)
     // an alpha matte must also erase everything outside its own mask, which clip() would protect
     if (op === 'destination-in') ctx.fill()
     else ctx.clip()
