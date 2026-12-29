@@ -58,7 +58,7 @@ export async function exportMp4({ layers, width, height, fps, duration, motionBl
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted()
       if (failure) throw failure
-      renderCanvas(ctx, layers, frame / fps, '#000000', 1, motionBlur, false, perspective)
+      renderCanvas(ctx, layers, frame / fps, '#000000', 1, motionBlur, false, perspective, true)
       const video = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / fps), duration: Math.round(1e6 / fps) })
       try { encoder.encode(video, { keyFrame: frame % (fps * 2) === 0 }) } finally { video.close() }
       // interleave the audio that belongs up to this frame

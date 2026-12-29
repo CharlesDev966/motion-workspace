@@ -1,3 +1,4 @@
+import { applyEffects, releaseEffects } from './effects'
 import { drawText } from './textAnim'
 import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
@@ -323,6 +324,9 @@ function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], cur
 let scratch: OffscreenCanvas | null = null
 export function releaseScratch() {
   releaseMesh()
+  releaseEffects()
+  if (isolated) isolated.width = isolated.height = 0
+  isolated = null
   if (scratch) scratch.width = scratch.height = 0
   scratch = null
   for (const c of [flat, warped]) if (c) c.width = c.height = 0
@@ -339,7 +343,19 @@ function getScratch({ width, height }: { width: number; height: number }) {
   return buffer
 }
 
-const hasAdjustment = (l: Layer) => filterFor(l, 1) !== '' || (l.shadow && !draft) || l.blend !== 'normal' || l.wiggle
+const hasEffects = (l: Layer) => l.effects.some((e) => e.on)
+let isolated: OffscreenCanvas | null = null // holds one layer (or the frame) while its effects run
+
+function isolate({ width, height }: { width: number; height: number }) {
+  isolated ??= new OffscreenCanvas(width, height)
+  if (isolated.width !== width || isolated.height !== height) Object.assign(isolated, { width, height })
+  const b = isolated.getContext('2d') as unknown as CanvasRenderingContext2D
+  b.setTransform(1, 0, 0, 1, 0, 0)
+  b.clearRect(0, 0, width, height)
+  return b
+}
+
+const hasAdjustment = (l: Layer) => hasEffects(l) || filterFor(l, 1) !== '' || (l.shadow && !draft) || l.blend !== 'normal' || l.wiggle
 
 /** Re-draw everything composited so far through the adjustment layer's effects. */
 function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number) {
@@ -392,7 +408,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
 }
 
 /** Pure drawing: output depends only on the arguments. */
-export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false, fastDraft = false, cameraDistance = 1000) {
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1, motionBlur = false, fastDraft = false, cameraDistance = 1000, final = false) {
   draft = fastDraft
   perspective = cameraDistance
   // layers are always positioned in 1920x1080; scale only changes the pixel resolution
@@ -424,11 +440,32 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     if (layer.type === 'adjustment') {
       const l = getAnimatedLayerState(layer, currentTime)
       if (hasAdjustment(l)) adjust(ctx, l, currentTime, scale)
+      if (hasEffects(l)) {
+        const b = isolate(ctx.canvas), { width: cw, height: ch } = ctx.canvas
+        b.drawImage(ctx.canvas, 0, 0)
+        applyEffects(b, l.effects, currentTime, scale, { x: cw / 2, y: ch / 2, w: cw, h: ch }, fastDraft, final)
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        if (l.opacity >= 1) ctx.clearRect(0, 0, cw, ch)
+        ctx.globalAlpha = l.opacity
+        ctx.drawImage(isolated!, 0, 0)
+        ctx.restore()
+      }
       return
     }
     const source = layer.matte !== 'none' && drawn[i + 1]?.type !== 'adjustment' ? drawn[i + 1] : undefined
-    if (source) paintMatted(ctx, layer, source, layers, currentTime, scale, motionBlur)
-    else paint(ctx, layer, layers, currentTime, scale, motionBlur)
+    const fx = hasEffects(layer), target = fx ? isolate(ctx.canvas) : ctx
+    if (fx) target.setTransform(scale, 0, 0, scale, 0, 0)
+    if (source) paintMatted(target, layer, source, layers, currentTime, scale, motionBlur)
+    else paint(target, layer, layers, currentTime, scale, motionBlur, fx ? 'source-over' : undefined)
+    if (!fx) return
+    const at = worldState(layer, layers, currentTime), size = at.scale * scale
+    applyEffects(target, layer.effects, currentTime, scale, { x: at.x * scale, y: at.y * scale, w: at.width * size, h: at.height * size }, fastDraft, final)
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend
+    ctx.drawImage(isolated!, 0, 0)
+    ctx.restore()
   })
   if (deferred) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)

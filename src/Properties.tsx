@@ -4,6 +4,7 @@ import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
 import { TEXT_ANIMS, type AnimBy } from './textAnim'
+import EffectsRack from './EffectsRack'
 import GradientEditor, { Range } from './GradientEditor'
 import { FONTS, nearestWeight, textBox } from './fonts'
 import { getAnimatedLayerState, type Prop } from './animate'
@@ -263,6 +264,12 @@ export default function Properties() {
           </>)}
           {layer.type !== 'camera' && (<>
           <h3 className="pt-1 font-semibold">Effects</h3>
+<EffectsRack layer={base!} />
+          {/* values written by transitions or saved by older projects stay editable */}
+          {(['brightness', 'contrast', 'saturation', 'hue', 'blur'] as const).some((p) => base!.keyframes[p]?.length || base![p] !== (p === 'hue' || p === 'blur' ? 0 : 100)) && (
+            <details>
+              <summary className="cursor-pointer text-neutral-400">Transition adjustments</summary>
+              <div className="space-y-1 pt-1">
           {([['brightness', 'Brightness', 300, '%'], ['contrast', 'Contrast', 200, '%'], ['saturation', 'Saturation', 200, '%'], ['hue', 'Hue Rotate', 360, '°']] as const).map(([prop, label, max, unit]) => (
             <Slide key={prop} id={layer.id} prop={prop} label={label} value={layer[prop]} max={max} unit={unit} onChange={(v) => set({ [prop]: v })} />
           ))}
@@ -274,6 +281,9 @@ export default function Properties() {
               <span className="w-8 text-right tabular-nums">{Math.round(layer.blur)}px</span>
             </label>
           </div>
+                        </div>
+            </details>
+          )}
           <label className="flex items-center gap-2">
             <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Blend mode</span>
             <select className={input} value={layer.blend} onChange={(e) => set({ blend: e.target.value as Blend })}>

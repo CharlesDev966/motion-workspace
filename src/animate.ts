@@ -31,7 +31,7 @@ export function cubicBezier([x1, y1, x2, y2]: Bezier, p: number) {
 }
 
 /** keys are sorted by time. A segment uses the easing of its left keyframe. */
-function valueAt(keys: Keyframe[], t: number) {
+export function valueAt(keys: Keyframe[], t: number) {
   const next = keys.findIndex((k) => k.time > t)
   if (next === 0) return keys[0].value
   if (next < 0) return keys[keys.length - 1].value

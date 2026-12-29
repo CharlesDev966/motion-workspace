@@ -2,6 +2,7 @@ import { isDescendant } from './transform'
 import { PROPS, EASINGS, type Keyframes } from './animate'
 import { cleanSize, replaceProject } from './history'
 import { isBlank } from './backdrops'
+import { readEffects } from './effects'
 import { TEXT_ANIMS } from './textAnim'
 import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
@@ -30,7 +31,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
   const out = layer as unknown as Record<string, unknown>
   for (const key of Object.keys(layer)) {
     const value = raw[key]
-    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
+    if (key !== 'keyframes' && key !== 'points' && key !== 'blobs' && key !== 'stops' && key !== 'effects' && typeof value === typeof out[key] && (typeof value !== 'number' || Number.isFinite(value))) out[key] = value
   }
   if (Array.isArray(raw.points))
     layer.points = raw.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y }))
@@ -50,6 +51,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
   if (raw.animBy === undefined) Object.assign(layer, layer.textAnim === 'typewriter'
     ? { animDuration: 1.5, cursor: false } : { animBy: 'line', animDuration: layer.textAnim === 'popScale' ? 0.6 : 1 })
   layer.animDuration = Math.min(4, Math.max(0.2, layer.animDuration))
+  layer.effects = readEffects(raw.effects)
   layer.ribs = Math.min(60, Math.max(0, layer.ribs))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {
