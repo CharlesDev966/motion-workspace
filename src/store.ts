@@ -1,4 +1,7 @@
 import { create } from 'zustand'
+import { EASINGS, PROPS, getAnimatedLayerState, type Keyframe, type Keyframes, type Prop } from './animate'
+
+export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type LayerType = 'rect' | 'circle' | 'text'
 export interface Layer {
@@ -8,11 +11,19 @@ export interface Layer {
   fill: string; text: string; fontSize: number
   visible: boolean; locked: boolean
   inPoint: number; outPoint: number // seconds
+  keyframes: Keyframes
 }
 export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  selectedKey: KeyRef | null
+  toggleStopwatch: (layerId: string, props: Prop[]) => void
+  selectKey: (key: KeyRef | null) => void
+  moveKey: (key: KeyRef, time: number) => void
+  dropKey: (key: KeyRef) => void // end of a drag: replace any key on the same frame
+  removeKey: (key: KeyRef) => void
+  cycleEasing: (key: KeyRef) => void
   layers: Layer[] // bottom to top
   selectedId: string | null
   currentTime: number
@@ -28,10 +39,70 @@ interface State {
   select: (id: string | null) => void
 }
 
+const frameOf = (t: number, fps: number) => Math.round(t * fps)
+
+/** Create or update the keyframe on the frame at `time`. */
+function upsert(keys: Keyframe[], time: number, value: number, fps: number): Keyframe[] {
+  const frame = frameOf(time, fps)
+  if (keys.some((k) => frameOf(k.time, fps) === frame))
+    return keys.map((k) => (frameOf(k.time, fps) === frame ? { ...k, value } : k))
+  const key: Keyframe = { id: crypto.randomUUID(), time: frame / fps, value, easing: 'linear' }
+  return [...keys, key].sort((a, b) => a.time - b.time)
+}
+
+/** Apply fn to one property's keyframe list. Locked layers are left alone. */
+const editKeys = (layers: Layer[], ref: KeyRef, fn: (keys: Keyframe[]) => Keyframe[]) =>
+  layers.map((l) => l.id !== ref.layerId || l.locked ? l
+    : { ...l, keyframes: { ...l.keyframes, [ref.prop]: fn(l.keyframes[ref.prop] ?? []) } })
+
 export const useStore = create<State>()((set) => ({
   duration: 10, fps: 30, isPlaying: false,
   setTime: (t) => set((s) => ({ currentTime: Math.min(s.duration - 1 / s.fps, Math.max(0, t)) })),
-  setPlaying: (isPlaying) => set({ isPlaying }),
+  setPlaying: (isPlaying) => set((s) => ({
+    isPlaying, // pausing lands on a whole frame
+    currentTime: isPlaying ? s.currentTime : Math.floor(s.currentTime * s.fps + 1e-6) / s.fps,
+  })),
+  selectedKey: null,
+  selectKey: (selectedKey) => set((s) => ({ selectedKey, selectedId: selectedKey?.layerId ?? s.selectedId })),
+  toggleStopwatch: (layerId, props) => set((s) => ({
+    selectedKey: null,
+    layers: s.layers.map((l) => {
+      if (l.id !== layerId || l.locked) return l
+      const now = getAnimatedLayerState(l, s.currentTime)
+      const on = props.some((p) => l.keyframes[p]?.length)
+      const next = { ...l, keyframes: { ...l.keyframes } }
+      for (const p of props) {
+        if (on) { next[p] = now[p]; delete next.keyframes[p] } // keep the current value
+        else next.keyframes[p] = upsert([], s.currentTime, l[p], s.fps)
+      }
+      return next
+    }),
+  })),
+  moveKey: (ref, time) => set((s) => ({
+    layers: editKeys(s.layers, ref, (keys) => keys
+      .map((k) => (k.id === ref.id ? { ...k, time } : k)).sort((a, b) => a.time - b.time)),
+  })),
+  dropKey: (ref) => set((s) => ({
+    layers: editKeys(s.layers, ref, (keys) => {
+      const moved = keys.find((k) => k.id === ref.id)
+      return moved ? keys.filter((k) => k === moved || frameOf(k.time, s.fps) !== frameOf(moved.time, s.fps)) : keys
+    }),
+  })),
+  removeKey: (ref) => set((s) => ({
+    selectedKey: null,
+    layers: editKeys(s.layers, ref, (keys) => {
+      return keys.filter((k) => k.id !== ref.id)
+    }).map((l) => {
+      // removing the last key keeps its value as the static one
+      const old = s.layers.find((o) => o.id === l.id)!.keyframes[ref.prop]
+      return l.id === ref.layerId && old?.length === 1 && !l.keyframes[ref.prop]?.length
+        ? { ...l, [ref.prop]: old[0].value } : l
+    }),
+  })),
+  cycleEasing: (ref) => set((s) => ({
+    layers: editKeys(s.layers, ref, (keys) => keys.map((k) => k.id === ref.id
+      ? { ...k, easing: EASINGS[(EASINGS.indexOf(k.easing) + 1) % EASINGS.length] } : k)),
+  })),
   layers: [], selectedId: null, currentTime: 0,
   add: (type) => set((s) => {
     const n = s.layers.filter((l) => l.type === type).length + 1
@@ -44,11 +115,22 @@ export const useStore = create<State>()((set) => ({
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration,
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: s.duration, keyframes: {},
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
   }),
-  update: (id, patch) => set((s) => ({ layers: s.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+  update: (id, patch) => set((s) => ({
+    layers: s.layers.map((l) => {
+      if (l.id !== id) return l
+      const next: Layer = { ...l, ...patch }
+      for (const p of PROPS) {
+        const keys = l.keyframes[p], value = patch[p]
+        if (value === undefined || !keys?.length) continue
+        next.keyframes = { ...next.keyframes, [p]: upsert(keys, s.currentTime, value, s.fps) }
+      }
+      return next
+    }),
+  })),
   remove: (id) => set((s) => ({
     layers: s.layers.filter((l) => l.id !== id),
     selectedId: s.selectedId === id ? null : s.selectedId,

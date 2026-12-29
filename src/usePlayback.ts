@@ -26,7 +26,10 @@ export function usePlayback() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (e.code !== 'Space' || t.matches('textarea, input:not([type=color])')) return
+      if (t.matches('textarea, input:not([type=color])')) return
+      const { selectedKey, removeKey } = useStore.getState()
+      if ((e.code === 'Delete' || e.code === 'Backspace') && selectedKey) removeKey(selectedKey)
+      if (e.code !== 'Space') return
       e.preventDefault()
       t.blur() // stops Space from also pressing a focused button
       if (!e.repeat) togglePlay()

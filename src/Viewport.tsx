@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { COMP, isActive, useStore, type Layer } from './store'
+import { getAnimatedLayerState } from './animate'
 import { renderCanvas } from './render'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
@@ -23,7 +24,8 @@ export default function Viewport() {
     const draw = () => {
       const { layers, selectedId, currentTime } = useStore.getState()
       renderCanvas(ctx, layers, currentTime)
-      const l = layers.find((v) => v.id === selectedId)
+      const found = layers.find((v) => v.id === selectedId)
+      const l = found && getAnimatedLayerState(found, currentTime)
       if (!l || !isActive(l, currentTime)) return
       const u = unit()
       const pts = CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))
@@ -64,7 +66,8 @@ export default function Viewport() {
   /** What would a press at p start on the selected layer? */
   const handleAt = (p: Point): Drag | null => {
     const { layers, selectedId, currentTime } = useStore.getState()
-    const l = layers.find((v) => v.id === selectedId)
+    const found = layers.find((v) => v.id === selectedId)
+    const l = found && getAnimatedLayerState(found, currentTime)
     if (!l || l.locked || !isActive(l, currentTime)) return null
     const u = unit(), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
     const spin: Drag = { mode: 'rotate', layer: l, startAngle: angle(l, p) }
@@ -78,11 +81,12 @@ export default function Viewport() {
   }
 
   const down = (e: PointerEvent) => {
+    useStore.getState().setPlaying(false)
     const p = point(e)
     let next = handleAt(p)
     if (!next) {
       const { layers, select, currentTime } = useStore.getState()
-      const hit = [...layers].reverse().find((l) => isActive(l, currentTime) && !l.locked && contains(l, p))
+      const hit = layers.map((l) => getAnimatedLayerState(l, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && contains(l, p))
       select(hit?.id ?? null)
       if (hit) next = { mode: 'move', layer: hit, start: p }
     }

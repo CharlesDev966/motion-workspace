@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Timer } from 'lucide-react'
 import { useStore } from './store'
+import { getAnimatedLayerState, type Prop } from './animate'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-1 focus:border-sky-500 focus:outline-none'
 
@@ -22,8 +24,20 @@ function Num({ label, value, onChange, min, max, step = 1 }: {
   )
 }
 
+function Stopwatch({ id, label, props }: { id: string; label: string; props: Prop[] }) {
+  const on = useStore((s) => props.some((p) => s.layers.find((l) => l.id === id)?.keyframes[p]?.length))
+  return (
+    <button type="button" aria-pressed={on} aria-label={`Animate ${label}`} title={`Animate ${label}`}
+      onClick={() => useStore.getState().toggleStopwatch(id, props)}>
+      <Timer size={14} className={on ? 'text-sky-400' : 'text-neutral-600'} />
+    </button>
+  )
+}
+
 export default function Properties() {
-  const layer = useStore((s) => s.layers.find((l) => l.id === s.selectedId))
+  const base = useStore((s) => s.layers.find((l) => l.id === s.selectedId))
+  const time = useStore((s) => s.currentTime)
+  const layer = base && getAnimatedLayerState(base, time)
   const update = useStore((s) => s.update)
   const set = (patch: Parameters<typeof update>[1]) => layer && update(layer.id, patch)
   return (
@@ -32,13 +46,23 @@ export default function Properties() {
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (
         <fieldset key={layer.id} disabled={layer.locked} className="space-y-2 p-3 disabled:opacity-50">
           <h3 className="font-semibold">Transform</h3>
+          <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
           <Num label="X" value={layer.x} onChange={(x) => set({ x })} />
           <Num label="Y" value={layer.y} onChange={(y) => set({ y })} />
           <Num label="Width" value={layer.width} min={1} onChange={(width) => set({ width })} />
           <Num label="Height" value={layer.height} min={1} onChange={(height) => set({ height })} />
-          <Num label="Scale %" value={layer.scale * 100} min={1} onChange={(v) => set({ scale: v / 100 })} />
-          <Num label="Rotation °" value={layer.rotation} onChange={(rotation) => set({ rotation })} />
-          <Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} />
+          <div className="flex items-center gap-2">
+            <Stopwatch id={layer.id} label="Scale" props={['scale']} />
+            <div className="flex-1"><Num label="Scale %" value={layer.scale * 100} min={1} onChange={(v) => set({ scale: v / 100 })} /></div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Stopwatch id={layer.id} label="Rotation" props={['rotation']} />
+            <div className="flex-1"><Num label="Rotation °" value={layer.rotation} onChange={(rotation) => set({ rotation })} /></div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
+            <div className="flex-1"><Num label="Opacity %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
+          </div>
           <h3 className="pt-3 font-semibold">Appearance</h3>
           <label className="flex items-center gap-2">
             <span className="w-20 text-neutral-400">Fill color</span>

@@ -1,3 +1,4 @@
+import { getAnimatedLayerState } from './animate'
 import { COMP, isActive, type Layer } from './store'
 
 /** Pure drawing: output depends only on the arguments. */
@@ -9,7 +10,8 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
       ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
       ctx.fillRect(x, y, 40, 40)
     }
-  for (const l of layers) {
+  for (const layer of layers) {
+    const l = getAnimatedLayerState(layer, currentTime)
     if (!isActive(l, currentTime)) continue
     ctx.save()
     ctx.translate(l.x, l.y)

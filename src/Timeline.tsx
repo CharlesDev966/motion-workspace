@@ -1,6 +1,7 @@
-import { useRef, type PointerEvent } from 'react'
+import { Fragment, useRef, type PointerEvent } from 'react'
 import { Pause, Play, SkipBack } from 'lucide-react'
-import { useStore, type Layer } from './store'
+import { useStore, type KeyRef, type Layer } from './store'
+import { PROPS, type Keyframe } from './animate'
 import { togglePlay, usePlayback } from './usePlayback'
 
 const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa' }
@@ -9,6 +10,51 @@ function timecode(t: number, fps: number) {
   const f = Math.floor(t * fps + 1e-6), s = Math.floor(f / fps)
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60, f % fps]
     .map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+const names = { x: 'Position X', y: 'Position Y', scale: 'Scale', rotation: 'Rotation', opacity: 'Opacity' }
+
+function SelectedKey() {
+  const ref = useStore((s) => s.selectedKey)
+  const key = useStore((s) => ref && s.layers.find((l) => l.id === ref.layerId)?.keyframes[ref.prop]?.find((k) => k.id === ref.id))
+  if (!ref || !key) return null
+  return (
+    <div className="ml-auto flex items-center gap-3 text-neutral-400">
+      <span>{names[ref.prop]} keyframe: {key.easing}</span>
+      <button className="hover:text-red-400" onClick={() => useStore.getState().removeKey(ref)}>Delete keyframe</button>
+    </div>
+  )
+}
+
+function Diamond({ keyRef, data }: { keyRef: KeyRef; data: Keyframe }) {
+  const duration = useStore((s) => s.duration)
+  const fps = useStore((s) => s.fps)
+  const selected = useStore((s) => s.selectedKey?.id === data.id)
+  const drag = useRef<{ x: number; width: number; time: number } | null>(null)
+  const end = () => {
+    if (drag.current) useStore.getState().dropKey(keyRef)
+    drag.current = null
+  }
+  return (
+    <button aria-label={`Keyframe at ${timecode(data.time, fps)}`}
+      title={`${timecode(data.time, fps)}, ${data.easing}. Right-click to change easing.`}
+      className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border ${selected ? 'border-white bg-amber-400' : 'border-neutral-900 bg-neutral-300'}`}
+      style={{ left: `${(data.time / duration) * 100}%` }}
+      onContextMenu={(e) => { e.preventDefault(); useStore.getState().selectKey(keyRef); useStore.getState().cycleEasing(keyRef) }}
+      onPointerDown={(e) => {
+        useStore.getState().selectKey(keyRef)
+        if (e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { x: e.clientX, width: e.currentTarget.parentElement!.getBoundingClientRect().width, time: data.time }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d || Math.abs(e.clientX - d.x) < 3) return
+        const t = d.time + ((e.clientX - d.x) / d.width) * duration
+        useStore.getState().moveKey(keyRef, Math.min(duration * fps - 1, Math.max(0, Math.round(t * fps))) / fps)
+      }}
+      onPointerUp={end} onPointerCancel={end} />
+  )
 }
 
 function Controls() {
@@ -21,6 +67,7 @@ function Controls() {
         {isPlaying ? <Pause size={15} /> : <Play size={15} />}
       </button>
       <output className="text-sm tabular-nums text-sky-400">{time}</output>
+      <SelectedKey />
     </div>
   )
 }
@@ -116,10 +163,20 @@ export default function Timeline() {
             <Ruler />
           </div>
           {[...layers].reverse().map((l) => (
-            <div key={l.id} className={`${row} h-7 border-b border-[#2a2a2a] ${l.id === selectedId ? 'bg-[#2d3a4d]' : ''}`}>
+            <Fragment key={l.id}>
+            <div className={`${row} h-7 border-b border-[#2a2a2a] ${l.id === selectedId ? 'bg-[#2d3a4d]' : ''}`}>
               <button className="truncate px-3 text-left" onClick={() => useStore.getState().select(l.id)}>{l.name}</button>
               <div className="relative"><Bar layer={l} /></div>
             </div>
+              {PROPS.filter((p) => l.keyframes[p]?.length).map((p) => (
+                <div key={p} className={`${row} h-5 border-b border-[#2a2a2a]`}>
+                  <span className="pl-8 text-[11px] text-neutral-500">{names[p]}</span>
+                  <div className="relative">
+                    {l.keyframes[p]!.map((k) => <Diamond key={k.id} data={k} keyRef={{ layerId: l.id, prop: p, id: k.id }} />)}
+                  </div>
+                </div>
+              ))}
+            </Fragment>
           ))}
           {/* drawn last so it sits over the sticky ruler */}
           <div className="pointer-events-none absolute inset-0 z-20"><Playhead /></div>
