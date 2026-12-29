@@ -1,0 +1,34 @@
+import { COMP, type Layer } from './store'
+
+/** Pure drawing: output depends only on the arguments. currentTime is reserved for keyframes. */
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number) {
+  void currentTime
+  const { width: W, height: H } = COMP
+  ctx.clearRect(0, 0, W, H)
+  for (let y = 0; y < H; y += 40)
+    for (let x = 0; x < W; x += 40) {
+      ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
+      ctx.fillRect(x, y, 40, 40)
+    }
+  for (const l of layers) {
+    if (!l.visible) continue
+    ctx.save()
+    ctx.translate(l.x, l.y)
+    ctx.rotate((l.rotation * Math.PI) / 180)
+    ctx.scale(l.scale, l.scale)
+    ctx.globalAlpha = l.opacity
+    ctx.fillStyle = l.fill
+    if (l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
+    else if (l.type === 'circle') {
+      ctx.beginPath()
+      ctx.ellipse(0, 0, l.width / 2, l.height / 2, 0, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.font = `600 ${l.fontSize}px Inter, system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(l.text, 0, 0)
+    }
+    ctx.restore()
+  }
+}

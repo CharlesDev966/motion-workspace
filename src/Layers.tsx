@@ -1,0 +1,40 @@
+import { Circle, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { useStore } from './store'
+
+const icons = { rect: Square, circle: Circle, text: Type }
+
+export default function Layers() {
+  const { layers, selectedId, select, update, remove, move } = useStore()
+  return (
+    <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
+      <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Layers</h2>
+      {!layers.length && <p className="p-3 text-neutral-500">Add a shape or text from the toolbar.</p>}
+      <ul>
+        {[...layers].reverse().map((l) => {
+          const Icon = icons[l.type]
+          return (
+            <li key={l.id} draggable
+              onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); move(e.dataTransfer.getData('text/plain'), l.id) }}
+              onClick={() => select(l.id)}
+              className={`flex cursor-pointer items-center gap-2 border-b border-[#2a2a2a] px-2 py-1.5 ${l.id === selectedId ? 'bg-[#2d3a4d]' : 'hover:bg-[#262626]'}`}>
+              <GripVertical size={12} className="text-neutral-600" />
+              <button aria-label="Toggle visibility" onClick={(e) => { e.stopPropagation(); update(l.id, { visible: !l.visible }) }}>
+                {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-neutral-600" />}
+              </button>
+              <button aria-label="Toggle lock" onClick={(e) => { e.stopPropagation(); update(l.id, { locked: !l.locked }) }}>
+                {l.locked ? <Lock size={14} className="text-amber-400" /> : <Unlock size={14} className="text-neutral-600" />}
+              </button>
+              <Icon size={13} />
+              <button className="flex-1 truncate text-left">{l.name}</button>
+              <button aria-label="Delete layer" className="hover:text-red-400" onClick={(e) => { e.stopPropagation(); remove(l.id) }}>
+                <Trash2 size={14} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </aside>
+  )
+}
