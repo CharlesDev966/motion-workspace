@@ -2,6 +2,7 @@ import { isDescendant } from './transform'
 import { PROPS, EASINGS, type Keyframes } from './animate'
 import { cleanSize, replaceProject } from './history'
 import { isBlank } from './backdrops'
+import { TEXT_ANIMS } from './textAnim'
 import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
 
@@ -43,6 +44,12 @@ function readLayer(raw: Record<string, unknown>): Layer {
       .map(({ color, pos }) => ({ color, pos: Math.min(1, Math.max(0, pos)) }))
   // projects saved before typography controls keep their old look
   if (raw.fontFamily === undefined) Object.assign(layer, { fontFamily: 'Inter', fontWeight: 600, letterSpacing: 0, lineHeight: 1.2 })
+  if (!TEXT_ANIMS.some(([id]) => id === layer.textAnim)) layer.textAnim = 'none'
+  if (!['character', 'word', 'line'].includes(layer.animBy)) layer.animBy = 'character'
+  // older projects animated the whole layer, at a fixed speed for each preset
+  if (raw.animBy === undefined) Object.assign(layer, layer.textAnim === 'typewriter'
+    ? { animDuration: 1.5, cursor: false } : { animBy: 'line', animDuration: layer.textAnim === 'popScale' ? 0.6 : 1 })
+  layer.animDuration = Math.min(4, Math.max(0.2, layer.animDuration))
   layer.ribs = Math.min(60, Math.max(0, layer.ribs))
   const saved = (raw.keyframes ?? {}) as Keyframes
   for (const prop of PROPS) {

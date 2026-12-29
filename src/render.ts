@@ -1,3 +1,4 @@
+import { drawText } from './textAnim'
 import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
@@ -124,6 +125,18 @@ const GHOSTS = 3
 function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number, alpha = 1, op?: GlobalCompositeOperation, camera: Lens | null = null) {
   const matte = op === 'destination-in' || op === 'destination-out'
   const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale
+  if (matte && l.type === 'text') {
+    const whole = new OffscreenCanvas(ctx.canvas.width, ctx.canvas.height), w = whole.getContext('2d') as unknown as CanvasRenderingContext2D
+    w.setTransform(ctx.getTransform())
+    drawLayer(w, l, time, scale, alpha, undefined, camera)
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = op!
+    ctx.drawImage(whole, 0, 0)
+    ctx.restore()
+    return
+  }
   const view = camera && lensFor(camera, l, perspective)
   const zoom = view?.zoom ?? 1
   if (is3D(l)) {
@@ -139,17 +152,6 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
   ctx.rotate((l.rotation * Math.PI) / 180)
   ctx.scale(l.scale, l.scale)
   ctx.globalAlpha = l.opacity * alpha
-  // text presets are computed from the time since inPoint, not from keyframes
-  const age = time - l.inPoint
-  const anim = l.type === 'text' ? l.textAnim : 'none'
-  if (anim === 'fadeUp') {
-    const p = easeOut(progress(age, 1))
-    ctx.globalAlpha *= p
-    ctx.translate(0, (1 - p) * 80)
-  } else if (anim === 'popScale') {
-    const k = Math.max(0.001, easeOutBack(progress(age, 0.6)))
-    ctx.scale(k, k)
-  }
   // a backdrop spreads its colours over the visible frame, not over the bleed around it
   const span = l.backdrop ? BLEED : 1
   ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width / span, l.height / span, time) : l.fill
@@ -212,17 +214,10 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     ctx.letterSpacing = `${l.letterSpacing}px`
     ctx.textAlign = 'left' // fixed left edge, so typing doesn't shift the line
     ctx.textBaseline = 'middle'
-    const lines = l.text.split('\n'), widths = lines.map((line) => ctx.measureText(line).width)
-    const full = Math.max(...widths), fit = Math.min(1, l.width / (full || 1)), step = l.fontSize * l.lineHeight
-    let left = anim === 'typewriter'
-      ? Math.floor([...l.text].length * progress(age, Math.min(1.5, l.outPoint - l.inPoint)))
-      : Infinity
-    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full * fit, l.fontSize + step * (lines.length - 1), time)
-    lines.forEach((line, i) => {
-      const chars = [...line], shown = chars.slice(0, Math.max(0, left)).join('')
-      left -= chars.length + 1
-      if (shown) ctx.fillText(shown, (-widths[i] * fit) / 2, (i - (lines.length - 1) / 2) * step, ctx.measureText(shown).width * fit)
-    })
+    const widths = l.text.split('\n').map((line) => ctx.measureText(line).width)
+    const full = Math.max(...widths), fit = Math.min(1, l.width / (full || 1))
+    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full, l.fontSize * (1 + (widths.length - 1) * l.lineHeight), time)
+    drawText(ctx, l, time, scale * zoom, widths, fit, draft)
   }
   ctx.restore()
 }

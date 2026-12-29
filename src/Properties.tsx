@@ -3,6 +3,7 @@ import { Timer } from 'lucide-react'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
+import { TEXT_ANIMS, type AnimBy } from './textAnim'
 import GradientEditor, { Range } from './GradientEditor'
 import { FONTS, nearestWeight, textBox } from './fonts'
 import { getAnimatedLayerState, type Prop } from './animate'
@@ -190,10 +191,28 @@ export default function Properties() {
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text Animation</span>
                 <select className={input} value={layer.textAnim} onChange={(e) => set({ textAnim: e.target.value as TextAnim })}>
-                  <option value="none">None</option><option value="typewriter">Typewriter</option>
-                  <option value="fadeUp">Fade Up</option><option value="popScale">Pop Scale</option>
+                  {TEXT_ANIMS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </label>
+              {layer.textAnim !== 'none' && (
+                <>
+                  <label className="flex items-center gap-2">
+                    <span className="w-24 shrink-0 text-neutral-400">Animate By</span>
+                    <select className={input} value={layer.animBy} onChange={(e) => set({ animBy: e.target.value as AnimBy })}>
+                      <option value="character">Character</option><option value="word">Word</option><option value="line">Line</option>
+                    </select>
+                  </label>
+                  <Range label="Anim Duration (s)" value={layer.animDuration} min={0.2} max={4} step={0.1} onChange={(animDuration) => set({ animDuration })} />
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={layer.animOut} onChange={(e) => set({ animOut: e.target.checked })} /> Animate Out
+                  </label>
+                  {layer.textAnim === 'typewriter' && (
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={layer.cursor} onChange={(e) => set({ cursor: e.target.checked })} /> Blinking cursor
+                    </label>
+                  )}
+                </>
+              )}
             </>
           )}
           <label className="flex items-center gap-2">

@@ -6,7 +6,8 @@ import type { Point } from './geometry'
 import { EASINGS, PROPS, getAnimatedLayerState, type Bezier, type Keyframe, type Keyframes, type Prop } from './animate'
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter'
-export type TextAnim = 'none' | 'typewriter' | 'fadeUp' | 'popScale'
+import type { AnimBy, TextAnim } from './textAnim'
+export type { TextAnim }
 export interface Audio_ { file?: File; name: string; url: string; peaks: number[] }
 export type Mask = 'none' | 'circle' | 'rounded' | 'star' | 'iris'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
@@ -26,6 +27,7 @@ export interface Layer {
   keyframes: Keyframes
   img?: HTMLImageElement
   textAnim: TextAnim
+  animBy: AnimBy; animDuration: number; animOut: boolean; cursor: boolean // text animation timing
   mask: Mask
   motionBlur: boolean
   wiggle: boolean; wiggleFreq: number; wiggleAmp: number
@@ -117,7 +119,7 @@ export function makeLayer(type: LayerType): Layer {
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000' }[type],
-      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
+      text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
       brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
