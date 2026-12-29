@@ -12,7 +12,8 @@ const out = (p: number) => 1 - (1 - p) ** 3
 const noise = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
 
 /** Draw a text layer's glyphs around (0, 0). A pure function of time, so preview and export match. `pixels` is canvas pixels per layer unit. */
-export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, pixels: number, widths: number[], fit: number, draft: boolean,
+export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, pixels: number, widths: number[],
+  type: { digit: number; width: (text: string) => number }, fit: number, draft: boolean,
   paintAt?: (local: (x: number, y: number) => [number, number]) => string | CanvasGradient) {
   const lines = l.text.split('\n'), size = l.fontSize, step = size * l.lineHeight, kind = l.textAnim
   // cut each line into the units that move together
@@ -22,10 +23,19 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
     return parts.map((text) => {
       const start = at
       at += text.length
-      return { text, row, x: -widths[row] / 2 + ctx.measureText(line.slice(0, start)).width, w: ctx.measureText(text).width, mid: start + text.length / 2 - line.length / 2 }
+      return { text, row, x: -widths[row] / 2 + type.width(line.slice(0, start)), w: type.width(text), mid: start + text.length / 2 - line.length / 2 }
     }).filter((u) => u.text.trim())
   })
   const life = l.outPoint - l.inPoint
+  // tabular figures: each digit sits in the middle of a slot of the same width
+  const print = (text: string, x: number, y: number) => {
+    if (!type.digit) return ctx.fillText(text, x, y)
+    for (const char of text) {
+      const w = type.width(char)
+      ctx.fillText(char, x + (w - ctx.measureText(char).width) / 2, y)
+      x += w
+    }
+  }
   const total = Math.max(0.05, Math.min(l.animDuration, l.animOut ? life / 2 : life))
   // the exit is the entrance played backwards from outPoint
   const t = l.animOut ? Math.min(time - l.inPoint, l.outPoint - time) : time - l.inPoint
@@ -83,15 +93,15 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
       const chars = [...u.text], middle = kind === 'flipUp' ? 0 : -size * 0.35
       chars.forEach((char, j) => {
         if (!char.trim()) return
-        const w = ctx.measureText(char).width
+        const w = type.width(char)
         ctx.save()
         // sideways motion runs along the line, so letters slide round curves
-        if (stand(from + ctx.measureText(chars.slice(0, j).join('')).width + w / 2 + dx, u.row * step + dy)) {
+        if (stand(from + type.width(chars.slice(0, j).join('')) + w / 2 + dx, u.row * step + dy)) {
           ctx.globalAlpha = alpha * a
           if (blur > 0.5 && !draft) ctx.filter = `${base === 'none' ? '' : base} blur(${blur * pixels}px)`
           ctx.translate(0, middle)
           ctx.scale(sx, sy)
-          ctx.fillText(char, -w / 2, -middle)
+          print(char, -w / 2, -middle)
         }
         ctx.restore()
       })
@@ -104,7 +114,7 @@ export function drawText(ctx: CanvasRenderingContext2D, l: Layer, time: number, 
     ctx.translate(cx + dx, pivot + dy)
     ctx.scale(sx, sy)
     ctx.translate(-cx, -pivot)
-    ctx.fillText(u.text, u.x, y)
+    print(u.text, u.x, y)
     ctx.restore()
   })
   // solid while typing, blinking twice a second afterwards

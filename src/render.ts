@@ -3,6 +3,7 @@ import { remapTime } from './speed'
 import { eachCopy, pulse } from './motion'
 import { drawText } from './textAnim'
 import { follow, routeBox } from './textPath'
+import { counting, measurer, withCount } from './counter'
 import { nearestWeight } from './fonts'
 import { getAnimatedLayerState } from './animate'
 import { BLEED } from './backdrops'
@@ -230,11 +231,12 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     ctx.letterSpacing = `${l.letterSpacing}px`
     ctx.textAlign = 'left' // fixed left edge, so typing doesn't shift the line
     ctx.textBaseline = l.along ? 'alphabetic' : 'middle' // on a path the letters stand on the line
-    const widths = l.text.split('\n').map((line) => ctx.measureText(line).width)
-    const full = Math.max(...widths), fit = l.along ? 1 : Math.min(1, l.width / (full || 1))
+    const type = measurer(ctx, counting(l) && l.counter!.tabularNums)
+    const widths = l.text.split('\n').map(type.width)
+    const full = Math.max(...widths), fit = l.along || counting(l) ? 1 : Math.min(1, l.width / (full || 1))
     const box = l.along && routeBox(l.along, l.fontSize / 2)
     if (l.fillType === 'gradient' && !box) ctx.fillStyle = gradientFill(ctx, l, full, l.fontSize * (1 + (widths.length - 1) * l.lineHeight), time)
-    drawText(ctx, l, time, scale * zoom, widths, fit, draft, box && l.fillType === 'gradient'
+    drawText(ctx, l, time, scale * zoom, widths, type, fit, draft, box && l.fillType === 'gradient'
       ? (local) => gradientFill(ctx, l, box.width, box.height, time, (x, y) => local(x + box.x, y + box.y)) : undefined)
   }
   ctx.restore()
@@ -342,7 +344,7 @@ function compose(l: Layer, time: number, scale: number) {
 }
 
 function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], currentTime: number, scale: number, motionBlur: boolean, op?: GlobalCompositeOperation) {
-  const posed = (time: number) => pulse(follow(worldState(layer, layers, time), layers, time), time)
+  const posed = (time: number) => pulse(follow(withCount(worldState(layer, layers, time)), layers, time), time)
   const l = posed(currentTime)
   const before = Math.max(l.inPoint, currentTime - SHUTTER)
   const camera = activeCamera(layers, currentTime)
@@ -437,7 +439,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
   buffer.setTransform(scale, 0, 0, scale, 0, 0)
   paint(buffer, layer, layers, time, scale, motionBlur, 'source-over')
   // the content is already down, so the matte cuts it with the destination-* form of source-in/out
-  const matte = follow(worldState(source, layers, time), layers, time)
+  const matte = follow(withCount(worldState(source, layers, time)), layers, time)
   if (matte.type === 'group') compose(matte, time, scale)
   if (hasPixels(matte, time)) drawLayer(buffer, matte, time, scale, 1, layer.matte === 'alpha' ? 'destination-in' : 'destination-out', activeCamera(layers, time))
   else if (layer.matte === 'alpha') return

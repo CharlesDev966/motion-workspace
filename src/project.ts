@@ -4,6 +4,7 @@ import { cleanSize, replaceProject } from './history'
 import { isBlank } from './backdrops'
 import { readEffects } from './effects'
 import { TEXT_ANIMS } from './textAnim'
+import { readCounter } from './counter'
 import { isColor } from './mesh'
 import { makeLayer, useStore, type Layer } from './store'
 
@@ -54,6 +55,7 @@ function readLayer(raw: Record<string, unknown>): Layer {
     ? { animDuration: 1.5, cursor: false } : { animBy: 'line', animDuration: layer.textAnim === 'popScale' ? 0.6 : 1 })
   layer.animDuration = Math.min(4, Math.max(0.2, layer.animDuration))
   layer.effects = readEffects(raw.effects)
+  layer.counter = readCounter(raw.counter)
   if (layer.type === 'group') layer.children = Array.isArray(raw.children) ? raw.children.filter((c) => c?.type !== 'group').map(readLayer) : []
   layer.ribs = Math.min(60, Math.max(0, layer.ribs))
   const saved = (raw.keyframes ?? {}) as Keyframes

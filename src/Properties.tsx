@@ -10,6 +10,8 @@ import EffectsRack from './EffectsRack'
 import GradientEditor, { Range } from './GradientEditor'
 import { FONTS, nearestWeight, textBox } from './fonts'
 import { getAnimatedLayerState, type Prop } from './animate'
+import { counterBox, counting } from './counter'
+import CounterPanel from './CounterPanel'
 
 const input = 'w-full rounded border border-[#2a2a2a] bg-[#121212] px-2 py-0.5 focus:border-sky-500 focus:outline-none'
 
@@ -67,7 +69,10 @@ export default function Properties() {
   const layers = useStore((s) => s.layers)
   const set = (patch: Parameters<typeof update>[1]) => layer && update(layer.id, patch)
   // type settings also resize the box, so letters are never squeezed
-  const typeset = (patch: Partial<NonNullable<typeof layer>>) => set({ ...patch, ...textBox({ ...layer!, ...patch }) })
+  const typeset = (patch: Partial<NonNullable<typeof layer>>) => {
+    const next = { ...base!, ...layer!, ...patch }
+    set({ ...patch, ...(counting(next) ? counterBox(next) : textBox(next)) })
+  }
   return (
     <aside className="min-h-0 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Properties</h2>
@@ -181,8 +186,10 @@ export default function Properties() {
             <>
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">Text</span>
-                <textarea rows={2} className={input} value={layer.text} onChange={(e) => typeset({ text: e.target.value })} />
+                <textarea rows={2} className={input} value={layer.text} disabled={counting(layer)}
+                  title={counting(layer) ? 'The number counter is supplying the text' : undefined} onChange={(e) => typeset({ text: e.target.value })} />
               </label>
+              <CounterPanel base={base!} value={layer.counterValue} />
               <label className="flex items-center gap-2">
                 <span className="w-24 shrink-0 text-neutral-400">Font</span>
                 <select className={input} value={layer.fontFamily} onChange={(e) => typeset({ fontFamily: e.target.value, fontWeight: nearestWeight(e.target.value, layer.fontWeight) })}>
