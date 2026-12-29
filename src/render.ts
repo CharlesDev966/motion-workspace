@@ -1,4 +1,5 @@
 import { getAnimatedLayerState } from './animate'
+import { BLEED } from './backdrops'
 import { depthScale, is3D, projector } from './three'
 import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
@@ -19,13 +20,19 @@ function maskPath(ctx: CanvasRenderingContext2D, mask: Layer['mask'], w: number,
   }
 }
 
+const FLOW_SPEED = 18 // degrees per second
+const FLOW_PERIOD = 8 // seconds per colour drift cycle
+
 /** Gradient across a w×h box; 0° runs left to right, turning clockwise. */
-function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number) {
-  const a = (l.gradientAngle * Math.PI) / 180, x = Math.cos(a), y = Math.sin(a)
+function gradientFill(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, time: number) {
+  // flow is a pure function of time, so the preview and the export match
+  const a = ((l.gradientAngle + (l.flow ? time * FLOW_SPEED : 0)) * Math.PI) / 180, x = Math.cos(a), y = Math.sin(a)
   const half = (Math.abs(x) * w + Math.abs(y) * h) / 2
   const g = ctx.createLinearGradient(-x * half, -y * half, x * half, y * half)
-  g.addColorStop(0, l.fill)
-  g.addColorStop(1, l.fill2)
+  const drift = l.flow ? Math.sin((time * Math.PI * 2) / FLOW_PERIOD) : 0
+  g.addColorStop(l.flow ? 0.1 + 0.1 * drift : 0, l.fill)
+  if (l.fillMid) g.addColorStop(0.5 + 0.25 * drift, l.fillMid)
+  g.addColorStop(l.flow ? 0.9 + 0.1 * drift : 1, l.fill2)
   return g
 }
 
@@ -99,7 +106,9 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
     const k = Math.max(0.001, easeOutBack(progress(age, 0.6)))
     ctx.scale(k, k)
   }
-  ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width, l.height) : l.fill
+  // a backdrop spreads its colours over the visible frame, not over the bleed around it
+  const span = l.backdrop ? BLEED : 1
+  ctx.fillStyle = l.fillType === 'gradient' ? gradientFill(ctx, l, l.width / span, l.height / span, time) : l.fill
   ctx.globalCompositeOperation = op ?? (l.blend === 'normal' ? 'source-over' : l.blend)
   const filter = filterFor(l, scale)
   if (filter) ctx.filter = filter // left untouched otherwise; restore() resets it
@@ -137,7 +146,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale:
       : l.text
     const full = ctx.measureText(l.text).width
     const fit = Math.min(1, l.width / (full || 1))
-    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full * fit, l.fontSize)
+    if (l.fillType === 'gradient') ctx.fillStyle = gradientFill(ctx, l, full * fit, l.fontSize, time)
     if (shown) ctx.fillText(shown, (-full * fit) / 2, 0, ctx.measureText(shown).width * fit)
   }
   ctx.restore()
@@ -346,6 +355,11 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
   })
   if (deferred) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    ctx.globalCompositeOperation = 'destination-over'
+    // camera shake shifts the finished frame; the oversized backdrop fills the strip it uncovers
+    const base = layers[0]
+    if (base?.backdrop && base.matte === 'none' && isActive(base, currentTime))
+      paint(ctx, base, layers, currentTime, scale, false, 'destination-over')
     ctx.globalCompositeOperation = 'destination-over'
     paintBackground()
     ctx.globalCompositeOperation = 'source-over'

@@ -12,6 +12,7 @@ import Timeline from './Timeline'
 import ExportModal from './ExportModal'
 import Shortcuts from './Shortcuts'
 import Templates from './Templates'
+import Backdrops from './Backdrops'
 import AutoSave from './AutoSave'
 import { supportsWebCodecs } from './exportMp4'
 import { importAudio, importImage } from './media'
@@ -75,6 +76,7 @@ export default function App() {
         <button onClick={() => setPicking(true)} className="rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
           Templates
         </button>
+        <Backdrops />
         <Composition />
         <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always full resolution."
           className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">

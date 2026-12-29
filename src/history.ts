@@ -1,5 +1,6 @@
 import { useStore, type Layer } from './store'
 import { importAudio } from './media'
+import { BLEED } from './backdrops'
 
 const LIMIT = 25
 let pressed = false, pushedThisPress = false, applying = false
@@ -89,7 +90,8 @@ export function setComposition(w: number, h: number, duration: number) {
     for (const axis of ['x', 'y'] as const)
       if (keyframes[axis]) keyframes[axis] = keyframes[axis]!.map((k) => ({ ...k, value: k.value + move[axis] }))
     const outPoint = l.outPoint >= s.duration ? duration : Math.min(l.outPoint, duration)
-    return { ...l, x: l.x + move.x, y: l.y + move.y, keyframes, outPoint, inPoint: Math.min(l.inPoint, outPoint - 1 / s.fps) }
+    const size = l.backdrop && { width: width * BLEED, height: height * BLEED }
+    return { ...l, ...size, x: l.x + move.x, y: l.y + move.y, keyframes, outPoint, inPoint: Math.min(l.inPoint, outPoint - 1 / s.fps) }
   })
   silently({
     width, height, duration, isPlaying: false, currentTime: Math.min(s.currentTime, duration - 1 / s.fps),

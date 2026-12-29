@@ -31,6 +31,7 @@ npm run dev
 - **Track Matte** cuts a layer with the alpha of the layer directly above it, which is then hidden.
 - Shapes and text can use a linear gradient with a keyframeable angle.
 - **Templates** loads a lower third, social promo card or text reveal.
+- **Backdrops** applies one of 12 studio gradients to a locked, oversized bottom layer, with optional Animated Aurora / Flow.
 - The project auto-saves in this browser; reopen the app to restore it. Images and audio need **Relink File**.
 - **Wiggle** shakes a layer without keyframes.
 - **Adjustment layers** apply blur, glow, blend mode and wiggle to everything below them.

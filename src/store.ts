@@ -30,6 +30,9 @@ export interface Layer {
   matte: Matte // uses the layer directly above as its matte
   fillType: 'solid' | 'gradient'
   fill2: string; gradientAngle: number
+  fillMid: string // optional middle gradient colour; '' for two colours
+  backdrop: boolean // full-bleed background, pinned to the bottom while locked
+  flow: boolean // gradient turns and drifts over time
   parentId: string
   blur: number; blend: Blend
   shadow: boolean; shadowColor: string; shadowBlur: number; shadowX: number; shadowY: number
@@ -102,7 +105,7 @@ export function makeLayer(type: LayerType): Layer {
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000' }[type],
       text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
-      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
+      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }
@@ -140,7 +143,7 @@ export const useStore = create<State>()((set, get) => ({
       prop, keys.map((k) => ({ ...k, id: crypto.randomUUID(), value: prop === 'x' || prop === 'y' ? k.value + 30 : k.value })),
     ]))
     // the copy shares the decoded image, so it costs no extra image memory
-    const copy: Layer = { ...source, id: crypto.randomUUID(), name: `${source.name} copy`, x: source.x + 30, y: source.y + 30, keyframes }
+    const copy: Layer = { ...source, id: crypto.randomUUID(), name: `${source.name} copy`, backdrop: false, locked: false, x: source.x + 30, y: source.y + 30, keyframes }
     return { layers: s.layers.toSpliced(index + 1, 0, copy), selectedId: copy.id, selectedKey: null }
   }),
   setAudio: (audio) => set((s) => {
@@ -237,6 +240,7 @@ export const useStore = create<State>()((set, get) => ({
     const from = layers.findIndex((l) => l.id === fromId)
     const to = layers.findIndex((l) => l.id === toId)
     if (from < 0 || to < 0) return s
+    if ([layers[from], layers[to]].some((l) => l.backdrop && l.locked)) return s // stays at the bottom
     layers.splice(to, 0, ...layers.splice(from, 1))
     return { layers }
   }),

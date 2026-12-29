@@ -125,7 +125,8 @@ export default function Properties() {
                   </button>
                 ))}
               </div>
-              {(layer.fillType === 'gradient' ? [['fill', 'Color 1'], ['fill2', 'Color 2']] as const : [['fill', 'Fill color']] as const).map(([name, label]) => (
+              {([['fill', layer.fillType === 'gradient' ? 'Color 1' : 'Fill color'], ...(layer.fillType === 'gradient'
+                ? [...(layer.fillMid ? [['fillMid', 'Middle color'] as const] : []), ['fill2', 'Color 2'] as const] : [])] as const).map(([name, label]) => (
                 <label key={name} className="flex items-center gap-2">
                   <span className="w-24 shrink-0 whitespace-nowrap text-neutral-400">{label}</span>
                   <input type="color" value={layer[name]} onChange={(e) => set({ [name]: e.target.value })} className="h-6 w-full bg-transparent" />
