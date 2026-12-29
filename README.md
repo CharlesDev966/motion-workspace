@@ -17,6 +17,8 @@ npm run dev
 - **Add Image** and **Add Audio** load local files. Audio is for preview only; the MP4 export is silent.
 - Text layers have animation presets: Typewriter, Fade Up, Pop Scale.
 - Effects: blur, drop shadow/glow and blend modes.
+- Duplicate a layer with the copy icon or Ctrl/Cmd+D.
+- **Preview: Half** renders the editor at 960x540 to save memory; export stays 1920x1080.
 - Drag rows in the Layers panel to reorder.
 
 `src/render.ts` holds the pure `renderCanvas(ctx, layers, currentTime)`; selection handles are drawn separately.

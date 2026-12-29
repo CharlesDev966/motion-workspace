@@ -87,7 +87,11 @@ export default function Properties() {
           <h3 className="pt-3 font-semibold">Effects</h3>
           <div className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Blur" props={['blur']} />
-            <div className="flex-1"><Num label="Blur px" value={layer.blur} min={0} max={30} onChange={(blur) => set({ blur })} /></div>
+            <label className="flex flex-1 items-center gap-2">
+              <span className="w-14 text-neutral-400">Blur</span>
+              <input type="range" className="min-w-0 flex-1 accent-sky-500" min={0} max={30} value={layer.blur} onChange={(e) => set({ blur: Number(e.target.value) })} />
+              <span className="w-8 text-right tabular-nums">{Math.round(layer.blur)}px</span>
+            </label>
           </div>
           <label className="flex items-center gap-2">
             <span className="w-20 text-neutral-400">Blend mode</span>

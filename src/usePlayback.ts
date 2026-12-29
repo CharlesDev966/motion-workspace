@@ -26,6 +26,12 @@ export function usePlayback() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+        e.preventDefault() // stops the browser's bookmark shortcut
+        const { selectedId, duplicate } = useStore.getState()
+        if (selectedId && !e.repeat) duplicate(selectedId)
+        return
+      }
       const t = e.target as HTMLElement
       if (t.matches('textarea, input:not([type=color])')) return
       const { selectedKey, removeKey } = useStore.getState()

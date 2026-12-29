@@ -6,7 +6,9 @@ const easeOutBack = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
 const progress = (t: number, seconds: number) => Math.min(1, Math.max(0, t / seconds))
 
 /** Pure drawing: output depends only on the arguments. */
-export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string) {
+export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], currentTime: number, background?: string, scale = 1) {
+  // layers are always positioned in 1920x1080; scale only changes the pixel resolution
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
   const { width: W, height: H } = COMP
   ctx.clearRect(0, 0, W, H)
   if (background) { // solid colour for export
@@ -40,12 +42,12 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
     }
     ctx.fillStyle = l.fill
     ctx.globalCompositeOperation = l.blend === 'normal' ? 'source-over' : l.blend
-    if (l.blur > 0) ctx.filter = `blur(${l.blur}px)`
+    if (l.blur > 0) ctx.filter = `blur(${l.blur * scale}px)`
     if (l.shadow) {
       ctx.shadowColor = l.shadowColor
-      ctx.shadowBlur = l.shadowBlur
-      ctx.shadowOffsetX = l.shadowX
-      ctx.shadowOffsetY = l.shadowY
+      ctx.shadowBlur = l.shadowBlur * scale
+      ctx.shadowOffsetX = l.shadowX * scale
+      ctx.shadowOffsetY = l.shadowY * scale
     }
     if (l.type === 'rect') ctx.fillRect(-l.width / 2, -l.height / 2, l.width, l.height)
     else if (l.type === 'circle') {

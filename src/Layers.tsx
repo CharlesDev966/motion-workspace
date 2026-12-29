@@ -1,12 +1,12 @@
-import { Circle, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
+import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from './store'
 
 const icons = { rect: Square, circle: Circle, text: Type, image: Image }
 
 export default function Layers() {
-  const { layers, selectedId, select, update, remove, move } = useStore(useShallow((s) => ({
-    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, move: s.move,
+  const { layers, selectedId, select, update, remove, move, duplicate } = useStore(useShallow((s) => ({
+    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, move: s.move,
   })))
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
@@ -31,6 +31,9 @@ export default function Layers() {
               </button>
               <Icon size={13} />
               <button className="flex-1 truncate text-left">{l.name}</button>
+              <button aria-label="Duplicate layer" title="Duplicate (Ctrl+D)" className="hover:text-sky-400" onClick={(e) => { e.stopPropagation(); duplicate(l.id) }}>
+                <Copy size={14} />
+              </button>
               <button aria-label="Delete layer" className="hover:text-red-400" onClick={(e) => { e.stopPropagation(); remove(l.id) }}>
                 <Trash2 size={14} />
               </button>

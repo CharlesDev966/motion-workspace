@@ -22,8 +22,13 @@ export default function Viewport() {
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
     const draw = () => {
-      const { layers, selectedId, currentTime } = useStore.getState()
-      renderCanvas(ctx, layers, currentTime)
+      const { layers, selectedId, currentTime, previewScale } = useStore.getState()
+      // resizing clears a canvas, so only do it when the preview quality changes
+      if (el.width !== COMP.width * previewScale) {
+        el.width = COMP.width * previewScale
+        el.height = COMP.height * previewScale
+      }
+      renderCanvas(ctx, layers, currentTime, undefined, previewScale)
       const found = layers.find((v) => v.id === selectedId)
       const l = found && getAnimatedLayerState(found, currentTime)
       if (!l || !isActive(l, currentTime)) return
@@ -117,7 +122,7 @@ export default function Viewport() {
   return (
     <main className="min-h-0 min-w-0 bg-[#121212] p-4">
       <div ref={box} className="relative h-full w-full overflow-hidden">
-        <canvas ref={canvas} width={COMP.width} height={COMP.height}
+        <canvas ref={canvas}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 touch-none ring-1 ring-[#2a2a2a]"
           onPointerDown={down} onPointerMove={moveTo} onPointerUp={end} onPointerCancel={end} />
       </div>

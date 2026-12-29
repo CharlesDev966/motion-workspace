@@ -15,6 +15,7 @@ const tools: [LayerType, string, typeof Square][] = [
 
 export default function App() {
   const add = useStore((s) => s.add)
+  const previewScale = useStore((s) => s.previewScale)
   const [exporting, setExporting] = useState(false)
   const closeExport = useCallback(() => setExporting(false), [])
   const startExport = () => {
@@ -46,6 +47,10 @@ export default function App() {
         <p className="ml-auto text-neutral-400">
           Composition: {COMP.width}x{COMP.height}, {fps}fps, {duration}s
         </p>
+        <button onClick={() => useStore.getState().togglePreview()} title="Preview quality. Export is always 1920x1080."
+          className="rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">
+          Preview: {previewScale === 1 ? 'Full' : 'Half'}
+        </button>
         <button onClick={startExport} className="flex items-center gap-1.5 rounded bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500">
           <Download size={14} /> Export MP4
         </button>

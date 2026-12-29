@@ -24,6 +24,9 @@ export const COMP = { width: 1920, height: 1080 }
 export const isActive = (l: Layer, t: number) => l.visible && t >= l.inPoint && t < l.outPoint
 
 interface State {
+  previewScale: 1 | 0.5
+  togglePreview: () => void
+  duplicate: (id: string) => void
   audio: Audio_ | null
   setAudio: (audio: Audio_ | null) => void
   addImage: (img: HTMLImageElement, name: string) => void
@@ -67,6 +70,19 @@ const editKeys = (layers: Layer[], ref: KeyRef, fn: (keys: Keyframe[]) => Keyfra
 
 export const useStore = create<State>()((set, get) => ({
   audio: null,
+  previewScale: 1,
+  togglePreview: () => set((s) => ({ previewScale: s.previewScale === 1 ? 0.5 : 1 })),
+  duplicate: (id) => set((s) => {
+    const index = s.layers.findIndex((l) => l.id === id)
+    if (index < 0) return s
+    const source = s.layers[index]
+    const keyframes = Object.fromEntries(Object.entries(source.keyframes).map(([prop, keys]) => [
+      prop, keys.map((k) => ({ ...k, id: crypto.randomUUID(), value: prop === 'x' || prop === 'y' ? k.value + 30 : k.value })),
+    ]))
+    // the copy shares the decoded image, so it costs no extra image memory
+    const copy: Layer = { ...source, id: crypto.randomUUID(), name: `${source.name} copy`, x: source.x + 30, y: source.y + 30, keyframes }
+    return { layers: s.layers.toSpliced(index + 1, 0, copy), selectedId: copy.id, selectedKey: null }
+  }),
   setAudio: (audio) => set((s) => {
     if (s.audio) URL.revokeObjectURL(s.audio.url)
     return { audio }
@@ -154,7 +170,8 @@ export const useStore = create<State>()((set, get) => ({
   })),
   remove: (id) => set((s) => {
     const img = s.layers.find((l) => l.id === id)?.img
-    if (img) URL.revokeObjectURL(img.src)
+    // a duplicate may still be using the same image
+    if (img && !s.layers.some((l) => l.id !== id && l.img === img)) URL.revokeObjectURL(img.src)
     return {
     layers: s.layers.filter((l) => l.id !== id),
     selectedId: s.selectedId === id ? null : s.selectedId,
