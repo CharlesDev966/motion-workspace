@@ -47,6 +47,15 @@ export default function Properties() {
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
         <CurveEditor />
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-2 p-3 disabled:opacity-50">
+          {layer.type === 'adjustment' ? (
+            <>
+              <p className="text-neutral-500">Effects here apply to every layer below this one.</p>
+              <div className="flex items-center gap-2">
+                <Stopwatch id={layer.id} label="Opacity" props={['opacity']} />
+                <div className="flex-1"><Num label="Strength %" value={layer.opacity * 100} min={0} max={100} onChange={(v) => set({ opacity: v / 100 })} /></div>
+              </div>
+            </>
+          ) : (<>
           <h3 className="font-semibold">Transform</h3>
           <div data-prop="position" className="space-y-2">
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
@@ -115,6 +124,7 @@ export default function Properties() {
               <option value="rounded">Rounded Rectangle</option><option value="star">Star</option>
             </select>
           </label>
+          </>)}
           <h3 className="pt-3 font-semibold">Effects</h3>
           <div className="flex items-center gap-2">
             <Stopwatch id={layer.id} label="Blur" props={['blur']} />
@@ -147,6 +157,17 @@ export default function Properties() {
               <Num label="Y offset" value={layer.shadowY} onChange={(shadowY) => set({ shadowY })} />
             </>
           )}
+          <h3 className="pt-3 font-semibold">Wiggle / Camera Shake</h3>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={layer.wiggle} onChange={(e) => set({ wiggle: e.target.checked })} /> Wiggle
+          </label>
+          {layer.wiggle && ([['wiggleFreq', 'Frequency', 0.5, 10, 0.5, 'Hz'], ['wiggleAmp', 'Amplitude', 0, 100, 1, 'px']] as const).map(([name, label, min, max, step, unit]) => (
+            <label key={name} className="flex items-center gap-2">
+              <span className="w-20 text-neutral-400">{label}</span>
+              <input type="range" className="min-w-0 flex-1 accent-sky-500" min={min} max={max} step={step} value={layer[name]} onChange={(e) => set({ [name]: Number(e.target.value) })} />
+              <span className="w-12 text-right tabular-nums">{layer[name]} {unit}</span>
+            </label>
+          ))}
         </fieldset>
       </>)}
     </aside>

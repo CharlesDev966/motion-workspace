@@ -1,3 +1,5 @@
+import { getAnimatedLayerState } from './animate'
+import { wiggleOffset } from './wiggle'
 import { worldState } from './transform'
 import { isActive, type Layer } from './store'
 
@@ -103,11 +105,44 @@ function paint(ctx: CanvasRenderingContext2D, layer: Layer, layers: Layer[], cur
   drawLayer(ctx, l, currentTime, scale, 1, op)
 }
 
-// one scratch canvas shared by every track matte
+// one scratch canvas shared by track mattes and adjustment layers
 let scratch: OffscreenCanvas | null = null
 export function releaseScratch() {
   if (scratch) scratch.width = scratch.height = 0
   scratch = null
+}
+
+/** The shared scratch canvas, sized like the target and cleared. */
+function getScratch({ width, height }: { width: number; height: number }) {
+  scratch ??= new OffscreenCanvas(width, height)
+  if (scratch.width !== width || scratch.height !== height) Object.assign(scratch, { width, height })
+  const buffer = scratch.getContext('2d') as unknown as CanvasRenderingContext2D
+  buffer.setTransform(1, 0, 0, 1, 0, 0)
+  buffer.clearRect(0, 0, width, height)
+  return buffer
+}
+
+const hasAdjustment = (l: Layer) => l.blur > 0 || l.shadow || l.blend !== 'normal' || l.wiggle
+
+/** Re-draw everything composited so far through the adjustment layer's effects. */
+function adjust(ctx: CanvasRenderingContext2D, l: Layer, time: number, scale: number) {
+  getScratch(ctx.canvas).drawImage(ctx.canvas, 0, 0)
+  const shake = wiggleOffset(l, time) // on an adjustment layer, wiggle is a camera shake
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  // at full strength in normal mode the result replaces the original, otherwise it goes on top
+  if (l.blend === 'normal' && l.opacity >= 1) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  ctx.globalAlpha = l.opacity
+  ctx.globalCompositeOperation = l.blend === 'normal' ? 'source-over' : l.blend
+  if (l.blur > 0) ctx.filter = `blur(${l.blur * scale}px)`
+  if (l.shadow) {
+    ctx.shadowColor = l.shadowColor
+    ctx.shadowBlur = l.shadowBlur * scale
+    ctx.shadowOffsetX = l.shadowX * scale
+    ctx.shadowOffsetY = l.shadowY * scale
+  }
+  ctx.drawImage(scratch!, shake.x * scale, shake.y * scale)
+  ctx.restore()
 }
 
 /** Would this matte put any pixels down? Canvas composite modes do nothing for an empty draw. */
@@ -122,12 +157,7 @@ function hasPixels(l: Layer, time: number) {
 }
 
 function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer, layers: Layer[], time: number, scale: number, motionBlur: boolean) {
-  const { width, height } = ctx.canvas
-  scratch ??= new OffscreenCanvas(width, height)
-  if (scratch.width !== width || scratch.height !== height) Object.assign(scratch, { width, height })
-  const buffer = scratch.getContext('2d') as unknown as CanvasRenderingContext2D
-  buffer.setTransform(1, 0, 0, 1, 0, 0)
-  buffer.clearRect(0, 0, width, height)
+  const buffer = getScratch(ctx.canvas)
   buffer.setTransform(scale, 0, 0, scale, 0, 0)
   paint(buffer, layer, layers, time, scale, motionBlur, 'source-over')
   // the content is already down, so the matte cuts it with the destination-* form of source-in/out
@@ -137,7 +167,7 @@ function paintMatted(ctx: CanvasRenderingContext2D, layer: Layer, source: Layer,
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend
-  ctx.drawImage(scratch, 0, 0)
+  ctx.drawImage(scratch!, 0, 0)
   ctx.restore()
 }
 
@@ -147,23 +177,39 @@ export function renderCanvas(ctx: CanvasRenderingContext2D, layers: Layer[], cur
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   const W = ctx.canvas.width / scale, H = ctx.canvas.height / scale
   ctx.clearRect(0, 0, W, H)
-  if (background) { // solid colour for export
-    ctx.fillStyle = background
-    ctx.fillRect(0, 0, W, H)
-  } else { // editor checkerboard
-    for (let y = 0; y < H; y += 40)
-      for (let x = 0; x < W; x += 40) {
-        ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
-        ctx.fillRect(x, y, 40, 40)
-      }
+  const paintBackground = () => {
+    if (background) { // solid colour for export
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, W, H)
+    } else { // editor checkerboard
+      for (let y = 0; y < H; y += 40)
+        for (let x = 0; x < W; x += 40) {
+          ctx.fillStyle = (x + y) % 80 ? '#1b1b1b' : '#161616'
+          ctx.fillRect(x, y, 40, 40)
+        }
+    }
   }
+  // effects such as glow need transparency around the layers, so the background then goes in last
+  const deferred = layers.some((l) => l.type === 'adjustment' && isActive(l, currentTime) && hasAdjustment(l))
+  if (!deferred) paintBackground()
   layers.forEach((layer, i) => {
     // a layer serving as a matte for the one below is not drawn by itself
     const below = layers[i - 1]
-    if (below && below.matte !== 'none') return
+    if (layer.type !== 'adjustment' && below && below.type !== 'adjustment' && below.matte !== 'none') return
     if (!isActive(layer, currentTime)) return
-    const source = layer.matte !== 'none' ? layers[i + 1] : undefined
+    if (layer.type === 'adjustment') {
+      const l = getAnimatedLayerState(layer, currentTime)
+      if (hasAdjustment(l)) adjust(ctx, l, currentTime, scale)
+      return
+    }
+    const source = layer.matte !== 'none' && layers[i + 1]?.type !== 'adjustment' ? layers[i + 1] : undefined
     if (source) paintMatted(ctx, layer, source, layers, currentTime, scale, motionBlur)
     else paint(ctx, layer, layers, currentTime, scale, motionBlur)
   })
+  if (deferred) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    ctx.globalCompositeOperation = 'destination-over'
+    paintBackground()
+    ctx.globalCompositeOperation = 'source-over'
+  }
 }

@@ -35,7 +35,7 @@ export async function exportMp4({ layers, width, height, fps, duration, motionBl
 
   const canvas = new OffscreenCanvas(width, height)
   // OffscreenCanvas has the same drawing methods renderCanvas uses
-  const ctx = canvas.getContext('2d', { alpha: false }) as unknown as CanvasRenderingContext2D
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: 'avc', width, height, frameRate: fps },

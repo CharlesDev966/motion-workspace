@@ -3,22 +3,25 @@ import { PROPS, EASINGS, type Keyframes } from './animate'
 import { cleanSize, replaceProject } from './history'
 import { makeLayer, useStore, type Layer } from './store'
 
-export function saveProject() {
+/** Project as JSON. Media files are not embedded, only their layers' settings and names. */
+export function serializeProject() {
   const { layers, width, height, fps, duration, audio, motionBlur } = useStore.getState()
-  // media files are not embedded, only their layers' settings and names
-  const data = {
+  return JSON.stringify({
     app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur },
     audio: audio && { name: audio.name },
     layers: layers.map(({ img: _img, ...layer }) => layer),
-  }
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  })
+}
+
+export function saveProject() {
+  const url = URL.createObjectURL(new Blob([serializeProject()], { type: 'application/json' }))
   Object.assign(document.createElement('a'), { href: url, download: 'project.json' }).click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 /** Keep only values whose type matches the default, so a bad file can't crash the editor. */
 function readLayer(raw: Record<string, unknown>): Layer {
-  if (!['rect', 'circle', 'text', 'image'].includes(raw?.type as string)) throw new Error('Unknown layer type')
+  if (!['rect', 'circle', 'text', 'image', 'adjustment'].includes(raw?.type as string)) throw new Error('Unknown layer type')
   const layer = makeLayer(raw.type as Layer['type'])
   if (typeof raw.id === 'string') layer.id = raw.id
   const out = layer as unknown as Record<string, unknown>
@@ -36,23 +39,28 @@ function readLayer(raw: Record<string, unknown>): Layer {
   return layer
 }
 
+/** Validate parsed project data and replace the current project with it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function applyProject(data: any) {
+  if (data?.app !== 'motion-workspace' || !Array.isArray(data.layers)) throw new Error('Not a Motion Workspace project')
+  const layers: Layer[] = data.layers.map(readLayer)
+  const { fps, duration, width, height } = data.composition ?? {}
+  for (const l of layers) // drop missing parents and loops
+    if (l.parentId && (!layers.some((p) => p.id === l.parentId) || isDescendant(layers, l.parentId, l.id))) l.parentId = ''
+  const whole = (v: unknown, max: number, fallback: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max ? v as number : fallback
+  useStore.getState().setAudio(typeof data.audio?.name === 'string' ? { name: data.audio.name, url: '', peaks: [] } : null)
+  replaceProject({
+    ...cleanSize(Number(width) || 1920, Number(height) || 1080),
+    layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
+    currentTime: 0, isPlaying: false, motionBlur: data.composition?.motionBlur !== false, selectedId: null, selectedKey: null,
+  })
+}
+
 export async function loadProject(file: File) {
   try {
     const data = JSON.parse(await file.text())
-    if (data.app !== 'motion-workspace' || !Array.isArray(data.layers)) throw new Error('Not a Motion Workspace project')
-    const layers: Layer[] = data.layers.map(readLayer)
-    const { fps, duration, width, height } = data.composition ?? {}
-    for (const l of layers) // drop missing parents and loops
-      if (l.parentId && (!layers.some((p) => p.id === l.parentId) || isDescendant(layers, l.parentId, l.id))) l.parentId = ''
-    const whole = (v: unknown, max: number, fallback: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max ? v as number : fallback
-    const current = useStore.getState()
-    if (current.layers.length && !confirm('Replace the current project? Unsaved changes will be lost.')) return
-    current.setAudio(typeof data.audio?.name === 'string' ? { name: data.audio.name, url: '', peaks: [] } : null)
-    replaceProject({
-      ...cleanSize(Number(width) || 1920, Number(height) || 1080),
-      layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
-      currentTime: 0, isPlaying: false, motionBlur: data.composition?.motionBlur !== false, selectedId: null, selectedKey: null,
-    })
+    if (useStore.getState().layers.length && !confirm('Replace the current project? Unsaved changes will be lost.')) return
+    applyProject(data)
   } catch (e) {
     alert(`Could not load that file: ${(e as Error).message}`)
   }

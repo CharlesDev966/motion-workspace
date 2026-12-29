@@ -1,4 +1,5 @@
 import { getAnimatedLayerState, type Keyframe, type Prop } from './animate'
+import { wiggleOffset } from './wiggle'
 import { rotate } from './geometry'
 import type { Layer } from './store'
 
@@ -6,18 +7,23 @@ type Frame = Pick<Layer, 'x' | 'y' | 'scale' | 'rotation'>
 const ROOT: Frame = { x: 0, y: 0, scale: 1, rotation: 0 }
 
 /** Layer state at time t with every parent's position, scale and rotation applied. */
-export function worldState(layer: Layer, layers: Layer[], t: number): Layer {
+export function worldState(layer: Layer, layers: Layer[], t: number, shake = true): Layer {
   const own = getAnimatedLayerState(layer, t)
+  if (shake) {
+    const w = wiggleOffset(layer, t)
+    own.x += w.x
+    own.y += w.y
+  }
   const parent = layers.find((l) => l.id === layer.parentId)
   if (!parent) return own
-  const p = worldState(parent, layers, t)
+  const p = worldState(parent, layers, t, shake)
   const r = rotate({ x: own.x * p.scale, y: own.y * p.scale }, p.rotation)
   return { ...own, x: p.x + r.x, y: p.y + r.y, scale: own.scale * p.scale, rotation: own.rotation + p.rotation }
 }
 
-export const parentFrame = (layer: Layer, layers: Layer[], t: number): Frame => {
+export const parentFrame = (layer: Layer, layers: Layer[], t: number, shake = true): Frame => {
   const parent = layers.find((l) => l.id === layer.parentId)
-  return parent ? worldState(parent, layers, t) : ROOT
+  return parent ? worldState(parent, layers, t, shake) : ROOT
 }
 
 export function toLocalPoint(p: { x: number; y: number }, frame: Frame) {
@@ -37,8 +43,8 @@ export function isDescendant(layers: Layer[], id: string, ancestorId: string) {
 
 /** Change a layer's parent without it jumping on screen at time t (keyframes are converted too). */
 export function reparent(layer: Layer, parentId: string, layers: Layer[], t: number): Layer {
-  const from = parentFrame(layer, layers, t)
-  const to = parentFrame({ ...layer, parentId }, layers, t)
+  const from = parentFrame(layer, layers, t, false) // shake must not be baked in
+  const to = parentFrame({ ...layer, parentId }, layers, t, false)
   const point = (x: number, y: number) => {
     const r = rotate({ x: x * from.scale, y: y * from.scale }, from.rotation)
     return toLocalPoint({ x: from.x + r.x, y: from.y + r.y }, to)

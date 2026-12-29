@@ -9,7 +9,7 @@ export type Mask = 'none' | 'circle' | 'rounded' | 'star'
 export interface KeyRef { layerId: string; prop: Prop; id: string }
 
 export type Matte = 'none' | 'alpha' | 'inverted'
-export type LayerType = 'rect' | 'circle' | 'text' | 'image'
+export type LayerType = 'rect' | 'circle' | 'text' | 'image' | 'adjustment'
 export interface Layer {
   id: string; name: string; type: LayerType
   x: number; y: number // centre of the layer
@@ -22,6 +22,7 @@ export interface Layer {
   textAnim: TextAnim
   mask: Mask
   motionBlur: boolean
+  wiggle: boolean; wiggleFreq: number; wiggleAmp: number
   matte: Matte // uses the layer directly above as its matte
   fillType: 'solid' | 'gradient'
   fill2: string; gradientAngle: number
@@ -91,8 +92,8 @@ export function makeLayer(type: LayerType): Layer {
       width: type === 'text' ? 520 : type === 'circle' ? 300 : 400,
       height: type === 'text' ? 120 : 300,
       scale: 1, rotation: 0, opacity: 1,
-      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000' }[type],
-      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
+      fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000' }[type],
+      text: 'Your text', fontSize: 96, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', mask: 'none', motionBlur: false, matte: 'none', wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parentId: '', blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
   }
 }
@@ -191,8 +192,10 @@ export const useStore = create<State>()((set, get) => ({
     const offset = (s.layers.length % 8) * 40
     const layer: Layer = {
       ...makeLayer(type),
-      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image' }[type]} ${n}`,
+      name: `${{ rect: 'Rectangle', circle: 'Circle', text: 'Text', image: 'Image', adjustment: 'Adjustment' }[type]} ${n}`,
       x: s.width / 2 + offset, y: s.height / 2 + offset, outPoint: s.duration,
+      // adjustment layers cover the whole frame
+      ...(type === 'adjustment' && { x: s.width / 2, y: s.height / 2, width: s.width, height: s.height }),
       ...extra,
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }

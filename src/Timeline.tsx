@@ -6,7 +6,7 @@ import { togglePlay, usePlayback } from './usePlayback'
 import { importAudio } from './media'
 import { useAudio } from './useAudio'
 
-const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399' }
+const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399', adjustment: '#94a3b8' }
 
 function timecode(t: number, fps: number) {
   const f = Math.floor(t * fps + 1e-6), s = Math.floor(f / fps)

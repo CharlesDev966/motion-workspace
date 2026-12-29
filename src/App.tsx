@@ -12,6 +12,7 @@ import Timeline from './Timeline'
 import ExportModal from './ExportModal'
 import Shortcuts from './Shortcuts'
 import Templates from './Templates'
+import AutoSave from './AutoSave'
 import { supportsWebCodecs } from './exportMp4'
 import { importAudio, importImage } from './media'
 
@@ -43,6 +44,9 @@ export default function App() {
             <Icon size={14} /> {label}
           </button>
         ))}
+        <button onClick={() => add('adjustment')} className="rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a]">
+          Add Adjustment Layer
+        </button>
         {([['Add Image', 'image/*', Image, importImage], ['Add Audio', 'audio/*', Music, importAudio]] as const).map(([label, accept, Icon, load]) => (
           <label key={label} className="flex cursor-pointer items-center gap-1.5 rounded border border-[#2a2a2a] px-3 py-1.5 hover:bg-[#2a2a2a] focus-within:border-sky-500">
             <Icon size={14} /> {label}
@@ -97,6 +101,7 @@ export default function App() {
       <Properties />
       <Timeline />
       {help && <Shortcuts onClose={() => setHelp(false)} />}
+      <AutoSave />
       {picking && <Templates onClose={() => setPicking(false)} />}
       {exporting && <ExportModal onClose={closeExport} />}
     </div>

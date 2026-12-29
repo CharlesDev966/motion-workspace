@@ -3,6 +3,7 @@ import { isActive, useStore, type Layer } from './store'
 import { parentFrame, toLocalPoint, worldState } from './transform'
 import { renderCanvas } from './render'
 import { snap, type Guide } from './snapping'
+import { wiggleOffset } from './wiggle'
 import { CORNERS, contains, resize, rotate, toWorld, type Point } from './geometry'
 
 type Drag =
@@ -50,7 +51,7 @@ export default function Viewport() {
       }
       const found = layers.find((v) => v.id === selectedId)
       const l = found && worldState(found, layers, currentTime)
-      if (!l || !isActive(l, currentTime)) return
+      if (!l || l.type === 'adjustment' || !isActive(l, currentTime)) return
       const u = unit()
       const pts = CORNERS.map(([x, y]) => toWorld(l, (x * l.width) / 2, (y * l.height) / 2))
       ctx.strokeStyle = l.locked ? '#888' : '#3ea6ff'
@@ -86,7 +87,7 @@ export default function Viewport() {
     const { layers, selectedId, currentTime } = useStore.getState()
     const found = layers.find((v) => v.id === selectedId)
     const l = found && worldState(found, layers, currentTime)
-    if (!l || l.locked || !isActive(l, currentTime)) return null
+    if (!l || l.locked || l.type === 'adjustment' || !isActive(l, currentTime)) return null
     const u = unit(), near = (q: Point, r: number) => Math.hypot(p.x - q.x, p.y - q.y) <= r * u
     const spin: Drag = { mode: 'rotate', layer: l, startAngle: angle(l, p) }
     if (near(knob(l, u), 12)) return spin
@@ -104,7 +105,7 @@ export default function Viewport() {
     let next = handleAt(p)
     if (!next) {
       const { layers, select, currentTime } = useStore.getState()
-      const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && contains(l, p))
+      const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && contains(l, p))
       select(hit?.id ?? null)
       if (hit) next = { mode: 'move', layer: hit, start: p }
     }
@@ -136,6 +137,11 @@ export default function Viewport() {
     const { layers, currentTime, update } = useStore.getState()
     const frame = parentFrame(l, layers, currentTime)
     if (patch.x !== undefined && patch.y !== undefined) Object.assign(patch, toLocalPoint({ x: patch.x, y: patch.y }, frame))
+    if (patch.x !== undefined && patch.y !== undefined) {
+      const w = wiggleOffset(l, currentTime) // store the resting position, not the shaken one
+      patch.x -= w.x
+      patch.y -= w.y
+    }
     if (patch.rotation !== undefined) patch.rotation -= frame.rotation
     update(l.id, patch)
   }
