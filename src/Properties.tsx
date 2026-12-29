@@ -87,7 +87,7 @@ export default function Properties() {
           {layer.type === 'camera' ? (
             <>
               <p className="text-neutral-500">Moves the view of the whole scene. 3D layers with Z depth shift with parallax.</p>
-              {([['panX', 'Pan X', undefined, undefined], ['panY', 'Pan Y', undefined, undefined], ['zoom', 'Zoom %', 10, 800], ['tilt', 'Tilt °', -180, 180]] as const).map(([prop, label, min, max]) => (
+              {([['panX', 'Pan X', undefined, undefined], ['panY', 'Pan Y', undefined, undefined], ['zoom', 'Zoom %', 10, 800], ['tilt', 'Roll °', -180, 180], ['parallax', 'Parallax %', 0, 200]] as const).map(([prop, label, min, max]) => (
                 <div key={prop} className="flex items-center gap-2">
                   <Stopwatch id={layer.id} label={label} props={[prop]} />
                   <div className="flex-1"><Num label={label} value={layer[prop]} min={min} max={max} onChange={(v) => set({ [prop]: v })} /></div>

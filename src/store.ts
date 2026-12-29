@@ -58,7 +58,7 @@ export interface Layer {
   flow: boolean // gradient or mesh moves over time
   parentId: string
   points: Point[]; smooth: boolean // path layers: fractions of width/height from the centre
-  panX: number; panY: number; zoom: number; tilt: number // camera layers: px, px, percent, degrees
+  panX: number; panY: number; zoom: number; tilt: number; parallax: number // camera layers: px, px, percent, degrees, percent
   blur: number; blend: Blend
   textPath: string // text layers: '' none, 'circle', or the id of a path layer
   pathOffset: number; pathRadius: number; pathFlip: boolean // percent, px
@@ -147,7 +147,7 @@ export function makeLayer(type: LayerType): Layer {
       fill: { rect: '#4f8cff', circle: '#ff8a4c', text: '#ffffff', image: '#000000', adjustment: '#000000', path: '#ffffff', camera: '#000000', group: '#000000' }[type],
       text: 'Your text', fontSize: 96, fontFamily: 'Plus Jakarta Sans', fontWeight: 800, letterSpacing: -4, lineHeight: 0.92, stops: [], effects: [], closed: false, speed: 100, repeat: false, repMode: 'linear', repCopies: 6, repX: 60, repY: 40, repScale: 0, repRotate: 0, repRadius: 300, repStart: 0, repFalloff: 50, react: false, reactTarget: 'scale', reactAmount: 100, ribs: 0, visible: true, locked: false, inPoint: 0, outPoint: 10, keyframes: {}, textAnim: 'none', animBy: 'character', animDuration: 1.2, animOut: false, cursor: true, mask: 'none', motionBlur: false, matte: 'none', threeD: false, rotateX: 0, rotateY: 0, z: 0,
       stroke: false, strokeFill: true, strokeColor: '#ffffff', strokeWidth: 12, lineCap: 'round', trimStart: 0, trimEnd: 100, trimOffset: 0,
-      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
+      brightness: 100, contrast: 100, saturation: 100, hue: 0, wiggle: false, wiggleFreq: 2, wiggleAmp: 20, fillType: 'solid', fill2: '#a855f7', gradientAngle: 0, parallax: 100, fillMid: '', backdrop: false, flow: false, baseColor: '#f7f5f0', blobs: [], driftSpeed: 1, grain: 0, maskScale: 100, parentId: '', points: [], smooth: false, panX: 0, panY: 0, zoom: 100, tilt: 0, blur: 0, blend: 'normal',
       shadow: false, shadowColor: '#00e5ff', shadowBlur: 20, shadowX: 0, shadowY: 0,
       textPath: '', pathOffset: 0, pathRadius: 300, pathFlip: false, autoOrient: false, counterValue: 0,
   }

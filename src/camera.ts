@@ -5,20 +5,21 @@ import { depthScale } from './three'
 import { isActive, type Layer } from './store'
 
 /** How the camera sees the composition; zoom is a ratio (1 = 100%). */
-export interface Lens { panX: number; panY: number; zoom: number; tilt: number }
+export interface Lens { panX: number; panY: number; zoom: number; tilt: number; parallax?: number }
 
 /** The topmost visible camera at time t, or null. */
 export function activeCamera(layers: Layer[], t: number): Lens | null {
   const found = layers.findLast((l) => l.type === 'camera' && isActive(l, t))
   if (!found) return null
   const c = getAnimatedLayerState(found, t)
-  return { panX: c.panX, panY: c.panY, zoom: (c.zoom / 100) * (c.react ? 1 + (0.15 * beatAt(t) * c.reactAmount) / 100 : 1), tilt: c.tilt }
+  return { panX: c.panX, panY: c.panY, zoom: (c.zoom / 100) * (c.react ? 1 + (0.15 * beatAt(t) * c.reactAmount) / 100 : 1), tilt: c.tilt, parallax: c.parallax / 100 }
 }
 
 /** The camera as one layer sees it. 3D layers with depth move more when near and less when far. */
 export function lensFor(camera: Lens, l: Layer, perspective: number): Lens {
   if (!l.threeD || !l.z) return camera
-  const k = depthScale(perspective, l.z) ** 1.5 // above 1 would be true to depth; 1.5 exaggerates it a little
+  // above 1 would be true to depth; 1.5 exaggerates it a little. Parallax Strength scales the difference.
+  const k = Math.max(0, 1 + (depthScale(perspective, l.z) ** 1.5 - 1) * (camera.parallax ?? 1))
   return { panX: camera.panX * k, panY: camera.panY * k, zoom: camera.zoom ** k, tilt: camera.tilt }
 }
 
