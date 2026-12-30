@@ -9,6 +9,7 @@ import Transitions from './Transitions'
 import GraphEditorCanvas from './components/GraphEditorCanvas'
 import BulkBar from './BulkBar'
 import { clickLayer, dragSelection, type Edge } from './selection'
+import BeatSync from './BeatSync'
 
 const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399', adjustment: '#94a3b8', path: '#22d3ee', camera: '#f472b6', group: '#fbbf24' }
 
@@ -85,6 +86,12 @@ function Controls() {
   )
 }
 
+function BeatTicks({ className }: { className: string }) {
+  const beats = useStore((s) => s.beatMarkers)
+  const duration = useStore((s) => s.duration)
+  return <>{beats.filter((t) => t < duration).map((t) => <span key={t} className={`pointer-events-none absolute w-px ${className}`} style={{ left: `${(t / duration) * 100}%` }} />)}</>
+}
+
 function Ruler() {
   const duration = useStore((s) => s.duration)
   const fps = useStore((s) => s.fps)
@@ -92,7 +99,13 @@ function Ruler() {
     const r = e.currentTarget.getBoundingClientRect()
     const { setTime, setPlaying } = useStore.getState()
     setPlaying(false)
-    setTime(Math.round(((e.clientX - r.left) / r.width) * duration * fps) / fps)
+    let t = ((e.clientX - r.left) / r.width) * duration
+    const { snapBeats, beatMarkers } = useStore.getState()
+    if (snapBeats) { // within 6 px of a beat
+      const near = beatMarkers.reduce((best, b) => (Math.abs(b - t) < Math.abs(best - t) ? b : best), Infinity)
+      if (Math.abs(near - t) <= (6 / r.width) * duration) t = near
+    }
+    setTime(Math.round(t * fps) / fps)
   }
   const ticks = (n: number) => `repeating-linear-gradient(to right,#666 0 1px,transparent 1px calc(100% / ${n}))`
   return (
@@ -102,6 +115,7 @@ function Ruler() {
       {Array.from({ length: duration }, (_, i) => (
         <span key={i} className="absolute top-0.5 pl-1 text-[10px] text-neutral-400" style={{ left: `${(i / duration) * 100}%` }}>{i}s</span>
       ))}
+      <BeatTicks className="bottom-0 h-3 bg-amber-400" />
       {duration <= 10 && <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: ticks(duration * fps) }} />}
       <div className="absolute inset-x-0 bottom-0 h-2.5" style={{ background: ticks(duration) }} />
     </div>
@@ -176,6 +190,7 @@ function Playhead() {
 
 function AudioTrack() {
   const audio = useStore((s) => s.audio)
+  const snapBeats = useStore((s) => s.snapBeats)
   if (!audio) return null
   return (
     <div className="grid h-7 shrink-0 grid-cols-[240px_1fr] border-t border-[#2a2a2a] pr-3">
@@ -190,20 +205,28 @@ function AudioTrack() {
             }} />
           </label>
         )}
+        <button onClick={() => useStore.setState({ beatOpen: true })} className="whitespace-nowrap rounded border border-[#2a2a2a] px-1.5 text-[11px] hover:bg-[#2a2a2a]">Beat Sync</button>
+        <label className="flex items-center gap-1 text-[11px]" title="Snap to Beats while scrubbing the ruler">
+          <input type="checkbox" checked={snapBeats} onChange={() => useStore.setState({ snapBeats: !snapBeats })} />Snap
+        </label>
         <button aria-label="Remove audio" className="hover:text-red-400" onClick={() => useStore.getState().setAudio(null)}>✕</button>
       </div>
+      <div className="relative min-h-0">
       <svg viewBox="0 0 150 20" preserveAspectRatio="none" className="h-full w-full fill-teal-400/70">
         {audio.peaks.map((p, i) => {
           const h = Math.max(0.5, Math.min(1, p) * 18)
           return <rect key={i} x={i + 0.15} y={10 - h / 2} width={0.7} height={h} />
         })}
       </svg>
+        <BeatTicks className="inset-y-0 bg-amber-400/60" />
+      </div>
     </div>
   )
 }
 
 export default function Timeline() {
   useAudio()
+  const beatOpen = useStore((s) => s.beatOpen)
   usePlayback()
   const layers = useStore((s) => s.layers)
   const ids = useStore((s) => s.selectedLayerIds)
@@ -258,6 +281,7 @@ export default function Timeline() {
       </div>
       }
       {!graph && <AudioTrack />}
+      {beatOpen && <BeatSync />}
     </section>
   )
 }

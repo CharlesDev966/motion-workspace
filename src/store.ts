@@ -101,6 +101,9 @@ interface State {
   duplicate: (id: string) => void
   audio: Audio_ | null
   setAudio: (audio: Audio_ | null) => void
+  beatMarkers: number[] // seconds
+  snapBeats: boolean
+  beatOpen: boolean
   addImage: (img: HTMLImageElement, name: string) => void
   selectedKey: KeyRef | null
   toggleStopwatch: (layerId: string, props: Prop[]) => void
@@ -179,6 +182,7 @@ export function makeLayer(type: LayerType): Layer {
 
 export const useStore = create<State>()((set, get) => ({
   audio: null, past: [], future: [],
+  beatMarkers: [], snapBeats: false, beatOpen: false,
   templateControls: [],
   addTemplateControl: (...controls) => set((s) => {
     const have = new Set(s.templateControls.map(controlKey))
@@ -241,7 +245,8 @@ export const useStore = create<State>()((set, get) => ({
   }),
   setAudio: (audio) => set((s) => {
     if (s.audio?.url) URL.revokeObjectURL(s.audio.url)
-    return { audio }
+    // relinking a saved project keeps its markers; replacing or removing a loaded track drops them
+    return { audio, ...((!audio || s.audio?.url) && { beatMarkers: [] }) }
   }),
   addImage: (img, name) => {
     const k = Math.min(1, (get().width * 2) / 3 / img.naturalWidth, (get().height * 2) / 3 / img.naturalHeight)

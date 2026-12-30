@@ -84,6 +84,7 @@ export default function Properties() {
     <aside className="min-h-0 flex-1 overflow-y-auto border-l border-[#2a2a2a] bg-[#1e1e1e]">
       {!layer ? <p className="p-3 text-neutral-500">Select a layer to edit it.</p> : (<>
         <CurveEditor />
+        <button type="button" onClick={() => useStore.setState({ beatOpen: true })} className="mx-3 mt-2 rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a]">Beat Sync</button>
         <fieldset key={layer.id} disabled={layer.locked} className="min-w-0 space-y-1 px-3 py-2 disabled:opacity-50">
           {layer.type === 'camera' ? (
             <>

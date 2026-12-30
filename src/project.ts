@@ -14,12 +14,13 @@ import { makeLayer, useStore, type Layer } from './store'
 const strip = ({ img: _img, children, ...layer }: Layer): object => ({ ...layer, ...(children && { children: children.map(strip) }) })
 
 export function serializeProject() {
-  const { layers, width, height, fps, duration, audio, motionBlur, perspective, templateControls } = useStore.getState()
+  const { layers, width, height, fps, duration, audio, motionBlur, perspective, templateControls, beatMarkers } = useStore.getState()
   return JSON.stringify({
     app: 'motion-workspace', version: 1, composition: { width, height, fps, duration, motionBlur, perspective },
     audio: audio && { name: audio.name },
     layers: layers.map(strip),
     templateControls,
+    beatMarkers,
   })
 }
 
@@ -82,6 +83,7 @@ export function applyProject(data: any) {
     if (l.parentId && (!layers.some((p) => p.id === l.parentId) || isDescendant(layers, l.parentId, l.id))) l.parentId = ''
   const whole = (v: unknown, max: number, fallback: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max ? v as number : fallback
   useStore.getState().setAudio(typeof data.audio?.name === 'string' ? { name: data.audio.name, url: '', peaks: [] } : null)
+  useStore.setState({ beatMarkers: Array.isArray(data.beatMarkers) ? data.beatMarkers.filter((t: unknown) => Number.isFinite(t)).slice(0, 4000) : [] })
   replaceProject({
     ...cleanSize(Number(width) || 1920, Number(height) || 1080),
     layers, fps: whole(fps, 60, 30), duration: whole(duration, 600, 10),
