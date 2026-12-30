@@ -1,11 +1,12 @@
-import { Fragment, useRef, type PointerEvent } from 'react'
-import { Pause, Play, SkipBack } from 'lucide-react'
+import { Fragment, useEffect, useRef, type PointerEvent } from 'react'
+import { Activity, Pause, Play, SkipBack } from 'lucide-react'
 import { useStore, type KeyRef, type Layer } from './store'
 import { PROPS, type Keyframe } from './animate'
 import { togglePlay, usePlayback } from './usePlayback'
 import { importAudio } from './media'
 import { useAudio } from './useAudio'
 import Transitions from './Transitions'
+import GraphEditorCanvas from './components/GraphEditorCanvas'
 import BulkBar from './BulkBar'
 import { clickLayer, dragSelection, type Edge } from './selection'
 
@@ -36,7 +37,7 @@ function SelectedKey() {
 function Diamond({ keyRef, data }: { keyRef: KeyRef; data: Keyframe }) {
   const duration = useStore((s) => s.duration)
   const fps = useStore((s) => s.fps)
-  const selected = useStore((s) => s.selectedKey?.id === data.id)
+  const selected = useStore((s) => s.selectedKey?.id === data.id || (!!s.selectedKey && s.extraKeys.some((k) => k.id === data.id)))
   const drag = useRef<{ x: number; width: number; time: number } | null>(null)
   const end = () => {
     if (drag.current) useStore.getState().dropKey(keyRef)
@@ -49,7 +50,8 @@ function Diamond({ keyRef, data }: { keyRef: KeyRef; data: Keyframe }) {
       style={{ left: `${(data.time / duration) * 100}%` }}
       onContextMenu={(e) => { e.preventDefault(); useStore.getState().selectKey(keyRef); useStore.getState().cycleEasing(keyRef) }}
       onPointerDown={(e) => {
-        useStore.getState().selectKey(keyRef)
+        useStore.getState().selectKey(keyRef, e.shiftKey)
+        if (e.shiftKey) return
         if (e.button !== 0) return
         e.currentTarget.setPointerCapture(e.pointerId)
         drag.current = { x: e.clientX, width: e.currentTarget.parentElement!.getBoundingClientRect().width, time: data.time }
@@ -68,6 +70,7 @@ function Controls() {
   const isPlaying = useStore((s) => s.isPlaying)
   const time = useStore((s) => timecode(s.currentTime, s.fps))
   const many = useStore((s) => s.selectedLayerIds.length >= 2)
+  const graph = useStore((s) => s.graphOpen)
   return (
     <div className="flex items-center gap-3 border-b border-[#2a2a2a] px-3 py-1.5">
       <button aria-label="Jump to start" onClick={() => useStore.getState().setTime(0)}><SkipBack size={15} /></button>
@@ -75,6 +78,8 @@ function Controls() {
         {isPlaying ? <Pause size={15} /> : <Play size={15} />}
       </button>
       <output className="text-sm tabular-nums text-sky-400">{time}</output>
+      <button aria-label="Graph Editor" title="Graph Editor (Shift+F3)" aria-pressed={graph} onClick={() => useStore.getState().toggleGraph()}
+        className="rounded p-0.5 hover:bg-[#2a2a2a] aria-pressed:bg-sky-500/20 aria-pressed:text-sky-300"><Activity size={15} /></button>
       {many ? <BulkBar /> : <><Transitions /><SelectedKey /></>}
     </div>
   )
@@ -202,11 +207,30 @@ export default function Timeline() {
   usePlayback()
   const layers = useStore((s) => s.layers)
   const ids = useStore((s) => s.selectedLayerIds)
+  const graph = useStore((s) => s.graphOpen)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F3' || !e.shiftKey) return
+      e.preventDefault()
+      useStore.getState().toggleGraph()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
   const row = 'grid grid-cols-[240px_1fr] pr-3'
   return (
     <section className="col-span-3 flex min-h-0 flex-col border-t border-[#2a2a2a] bg-[#1e1e1e]">
       <Controls />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {graph ? (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className={`${row} border-b border-[#2a2a2a]`}>
+            <span className="px-3 py-1.5 text-neutral-400">Graph Editor</span>
+            <Ruler />
+          </div>
+          <GraphEditorCanvas names={names} />
+          <div className="pointer-events-none absolute inset-0 z-20"><Playhead /></div>
+        </div>
+      ) : <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative min-h-full">
           <div className={`${row} sticky top-0 z-10 border-b border-[#2a2a2a] bg-[#1e1e1e]`}>
             <span className="px-3 py-1.5 text-neutral-400">Layer</span>
@@ -232,7 +256,8 @@ export default function Timeline() {
           <div className="pointer-events-none absolute inset-0 z-20"><Playhead /></div>
         </div>
       </div>
-      <AudioTrack />
+      }
+      {!graph && <AudioTrack />}
     </section>
   )
 }

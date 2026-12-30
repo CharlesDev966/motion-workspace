@@ -1,19 +1,17 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { curves, type Bezier } from './animate'
 import { useStore } from './store'
+import CurvePresets from './components/CurvePresets'
 
-const presets: [string, Bezier][] = [
-  ['Linear', [0, 0, 1, 1]], ['Ease', [0.25, 0.1, 0.25, 1]], ['Ease In', [0.42, 0, 1, 1]],
-  ['Ease Out', [0, 0, 0.58, 1]], ['Overshoot', [0.34, 1.56, 0.64, 1]],
-]
-// curve space to the 120x120 box; y has headroom from -0.4 to 1.6 for overshoot
+// curve space to the 120x120 box; y has headroom from -1 to 2 for overshoot
 const px = (x: number) => 10 + x * 100
-const py = (y: number) => 96 - y * 60
+const py = (y: number) => 10 + ((2 - y) * 100) / 3
 const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100
 
 export default function CurveEditor() {
   const ref = useStore((s) => (s.selectedKey?.layerId === s.selectedId ? s.selectedKey : null))
   const layer = useStore((s) => s.layers.find((l) => l.id === ref?.layerId))
+  const extra = useStore((s) => s.extraKeys)
   const svg = useRef<SVGSVGElement>(null)
   const dragging = useRef<0 | 2 | null>(null)
   const keys = ref && layer?.keyframes[ref.prop]
@@ -26,13 +24,13 @@ export default function CurveEditor() {
   const setHandle = (i: 0 | 2, x: number, y: number) => {
     const next: Bezier = [...curve]
     next[i] = clamp(x, 0, 1)
-    next[i + 1] = clamp(y, -0.4, 1.6)
-    useStore.getState().setCurve(ref, next)
+    next[i + 1] = clamp(y, -1, 2)
+    useStore.getState().setCurves([ref, ...extra], next)
   }
   const drag = (e: PointerEvent) => {
     if (dragging.current === null) return
     const r = svg.current!.getBoundingClientRect()
-    setHandle(dragging.current, (((e.clientX - r.left) / r.width) * 120 - 10) / 100, (96 - ((e.clientY - r.top) / r.height) * 120) / 60)
+    setHandle(dragging.current, (((e.clientX - r.left) / r.width) * 120 - 10) / 100, 2 - ((((e.clientY - r.top) / r.height) * 120 - 10) * 3) / 100)
   }
   const nudge = (i: 0 | 2) => (e: KeyboardEvent) => {
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
@@ -62,16 +60,8 @@ export default function CurveEditor() {
               }} />
           ))}
         </svg>
-        <div className="flex min-w-0 flex-1 flex-col justify-between">
-          {presets.map(([name, value]) => (
-            <button key={name} disabled={layer.locked} aria-pressed={value.every((v, i) => v === curve[i])}
-              onClick={() => useStore.getState().setCurve(ref, [...value])}
-              className="rounded border border-[#2a2a2a] px-1 text-left hover:bg-[#2a2a2a] aria-pressed:border-sky-500 disabled:opacity-40">
-              {name}
-            </button>
-          ))}
-        </div>
       </div>
+      <CurvePresets refs={layer.locked ? [] : [ref, ...extra]} curve={curve} className="flex-wrap" />
       <p className="tabular-nums text-neutral-500">{curve.join(', ')}</p>
     </div>
   )

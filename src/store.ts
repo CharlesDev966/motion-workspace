@@ -94,14 +94,17 @@ interface State {
   toggleDraft: () => void
   motionBlur: boolean // master switch; a layer also needs its own
   toggleMotionBlur: () => void
-  setCurve: (key: KeyRef, bezier: Bezier) => void
+  setCurves: (keys: KeyRef[], bezier: Bezier) => void
+  graphOpen: boolean
+  toggleGraph: () => void
+  extraKeys: KeyRef[] // Shift-selected, alongside selectedKey
   duplicate: (id: string) => void
   audio: Audio_ | null
   setAudio: (audio: Audio_ | null) => void
   addImage: (img: HTMLImageElement, name: string) => void
   selectedKey: KeyRef | null
   toggleStopwatch: (layerId: string, props: Prop[]) => void
-  selectKey: (key: KeyRef | null) => void
+  selectKey: (key: KeyRef | null, additive?: boolean) => void
   moveKey: (key: KeyRef, time: number) => void
   dropKey: (key: KeyRef) => void // end of a drag: replace any key on the same frame
   removeKey: (key: KeyRef) => void
@@ -207,15 +210,20 @@ export const useStore = create<State>()((set, get) => ({
   perspective: 1000,
   toggleDraft: () => set((s) => ({ draft: !s.draft })),
   toggleMotionBlur: () => set((s) => ({ motionBlur: !s.motionBlur })),
-  setCurve: (ref, bezier) => set((s) => {
-    const time = s.layers.find((l) => l.id === ref.layerId)?.keyframes[ref.prop]?.find((k) => k.id === ref.id)?.time
-    if (time === undefined) return s
-    // Position X and Y on the same frame share one curve, so motion paths don't bend by accident
-    const props: Prop[] = ref.prop === 'x' || ref.prop === 'y' ? ['x', 'y'] : [ref.prop]
+  graphOpen: false,
+  toggleGraph: () => set((s) => ({ graphOpen: !s.graphOpen })),
+  extraKeys: [],
+  setCurves: (refs, bezier) => set((s) => {
     let layers = s.layers
-    for (const prop of props)
-      layers = editKeys(layers, { ...ref, prop }, (keys) => keys.map((k) =>
-        frameOf(k.time, s.fps) === frameOf(time, s.fps) ? { ...k, bezier } : k))
+    for (const ref of refs) {
+      const time = layers.find((l) => l.id === ref.layerId)?.keyframes[ref.prop]?.find((k) => k.id === ref.id)?.time
+      if (time === undefined) continue
+      // Position X and Y on the same frame share one curve, so motion paths don't bend by accident
+      const props: Prop[] = ref.prop === 'x' || ref.prop === 'y' ? ['x', 'y'] : [ref.prop]
+      for (const prop of props)
+        layers = editKeys(layers, { ...ref, prop }, (keys) => keys.map((k) =>
+          frameOf(k.time, s.fps) === frameOf(time, s.fps) ? { ...k, bezier: [...bezier] } : k))
+    }
     return { layers }
   }),
   width: 1920, height: 1080,
@@ -246,7 +254,15 @@ export const useStore = create<State>()((set, get) => ({
     currentTime: isPlaying ? s.currentTime : Math.floor(s.currentTime * s.fps + 1e-6) / s.fps,
   })),
   selectedKey: null,
-  selectKey: (selectedKey) => set((s) => ({ selectedKey, selectedId: selectedKey?.layerId ?? s.selectedId })),
+  selectKey: (key, additive) => set((s) => {
+    let selectedKey = key, extraKeys: KeyRef[] = []
+    if (additive && key && s.selectedKey) {
+      const all = [s.selectedKey, ...s.extraKeys]
+      const next = all.some((k) => k.id === key.id) ? all.filter((k) => k.id !== key.id) : [key, ...all]
+      ;[selectedKey = null, ...extraKeys] = next
+    }
+    return { selectedKey, extraKeys, selectedId: selectedKey?.layerId ?? s.selectedId }
+  }),
   toggleStopwatch: (layerId, props) => set((s) => ({
     selectedKey: null,
     layers: s.layers.map((l) => {
