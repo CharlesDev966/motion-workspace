@@ -14,8 +14,8 @@ export function selection(layers: Layer[], selectedId: string | null, picked: Se
 }
 
 export function align(action: Action) {
-  const { layers, selectedId, picked, currentTime: t, width, height, fps } = useStore.getState()
-  const chosen = selection(layers, selectedId, picked)
+  const { layers, selectedId, selectedLayerIds, currentTime: t, width, height, fps } = useStore.getState()
+  const chosen = selection(layers, selectedId, new Set(selectedLayerIds))
   if (!chosen.length) return
   const bounds = (l: Layer, all: Layer[]) => boxOf(worldState(l, all, t))
   const items = chosen.map((l) => ({ id: l.id, box: bounds(l, layers) }))

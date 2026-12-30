@@ -4,7 +4,7 @@ const rows = [
   ['Space', 'Play or pause'], ['Enter / Esc', 'Finish or cancel a path'], ['← / →', 'Step 1 frame'], ['Shift + ← / →', 'Step 10 frames'],
   ['Home or 0', 'Jump to the start'], ['P, S, R, T', 'Show Position, Scale, Rotation, Opacity'],
   ['Delete or Backspace', 'Delete the selected keyframe, otherwise the layer'],
-  ['Ctrl/Cmd + D', 'Duplicate layer'], ['Ctrl/Cmd + Z', 'Undo'], ['Ctrl + Y or Cmd + Shift + Z', 'Redo'],
+  ['Ctrl/Cmd + D', 'Duplicate selection'], ['Ctrl/Cmd + click, Shift + click', 'Toggle or range-select layers'], ['Ctrl/Cmd + A', 'Select all unlocked layers'], ['Ctrl/Cmd + Z', 'Undo'], ['Ctrl + Y or Cmd + Shift + Z', 'Redo'],
 ]
 
 export default function Shortcuts({ onClose }: { onClose: () => void }) {

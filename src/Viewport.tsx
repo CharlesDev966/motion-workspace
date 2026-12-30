@@ -1,3 +1,4 @@
+import { clickLayer } from './selection'
 import MotionSketch from './MotionSketch'
 import { drawSketchTrail, startSketch, useSketch } from './utils/motionSketch'
 import { drawMotionPath, segments, setBend } from './motionPath'
@@ -89,7 +90,7 @@ export default function Viewport() {
       }
       drawOverlays(ctx, width, height, unit())
       drawGuides(ctx, guides.current, width, height, unit())
-      const { picked: extra } = useStore.getState()
+      const extra = new Set(useStore.getState().selectedLayerIds)
       for (const other of layers) {
         if (!extra.has(other.id) || other.id === selectedId || !isActive(other, currentTime)) continue
         const b = boxOf(worldState(other, layers, currentTime))
@@ -252,9 +253,8 @@ export default function Viewport() {
       const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && l.type !== 'camera'
         && (is3D(l) ? inQuad(inScene(l, p), corners3D(l, width, height, perspective)) : onRoute(l, inScene(l, p)) ?? contains(l, inScene(l, p))))
       const before = useStore.getState()
-      if (e.shiftKey && hit && before.selectedId && before.selectedId !== hit.id) // Shift adds to the selection
-        useStore.setState({ selectedId: hit.id, picked: new Set([...before.picked, before.selectedId, hit.id]) })
-      else if (!e.shiftKey || before.selectedId !== hit?.id) select(hit?.id ?? null)
+      if (e.shiftKey && hit) { if (!before.selectedLayerIds.includes(hit.id)) clickLayer(hit.id, { ctrlKey: true }) } // Shift adds to the selection
+      else if (!e.shiftKey) select(hit?.id ?? null)
       const pinned = hit && routeFor(hit, layers, currentTime)?.centred === false
       if (hit && !pinned) next = { mode: 'move', layer: hit, start: inScene(hit, p) }
     }

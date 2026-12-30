@@ -4,26 +4,26 @@ import { useShallow } from 'zustand/react/shallow'
 import { importImage } from './media'
 import { isDescendant } from './transform'
 import { useStore, type Matte } from './store'
+import { clickLayer } from './selection'
 
 const icons = { rect: Square, circle: Circle, text: Type, image: Image, adjustment: SlidersHorizontal, path: Spline, camera: Video, group: Folder }
 
 const pick = 'min-w-0 rounded border border-[#2a2a2a] bg-[#121212] text-neutral-300 disabled:opacity-40'
 
 export default function Layers() {
-  const { layers, selectedId, select, update, remove, move, duplicate, setParent } = useStore(useShallow((s) => ({
-    layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, setParent: s.setParent, move: s.move,
+  const { layers, update, remove, move, duplicate, setParent } = useStore(useShallow((s) => ({
+    layers: s.layers, update: s.update, remove: s.remove, duplicate: s.duplicate, setParent: s.setParent, move: s.move,
   })))
   const drawn = layers.filter((l) => l.type !== 'camera')
-  const checked = useStore((s) => s.picked)
-  const setChecked = (next: Set<string>) => useStore.setState({ picked: next })
+  const ids = useStore((s) => s.selectedLayerIds)
+  const checked = new Set(ids)
   const chosen = layers.filter((l) => checked.has(l.id) && canGroup(l))
-  const toggle = (id: string) => { const next = new Set(useStore.getState().picked); if (!next.delete(id)) next.add(id); setChecked(next) }
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Layers</h2>
       {!layers.length && <p className="p-3 text-neutral-500">Add a shape or text from the toolbar.</p>}
       {layers.length > 1 && (
-        <button type="button" disabled={chosen.length < 2} onClick={() => { preCompose(checked); setChecked(new Set()) }}
+        <button type="button" disabled={chosen.length < 2} onClick={() => { preCompose(checked) }}
           className="m-2 rounded border border-[#2a2a2a] px-2 py-1 hover:bg-[#2a2a2a] disabled:opacity-40">Pre-Compose / Group</button>
       )}
       <ul>
@@ -34,15 +34,8 @@ export default function Layers() {
               onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); move(e.dataTransfer.getData('text/plain'), l.id) }}
-              onClick={(e) => {
-                if (!e.shiftKey) return select(l.id)
-                // shift adds to the ticks, starting with the layer already selected
-                const next = new Set(checked)
-                if (!next.size && selectedId && selectedId !== l.id) next.add(selectedId)
-                if (!next.delete(l.id)) next.add(l.id)
-                setChecked(next)
-              }}
-              className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-[#2a2a2a] px-2 py-1 ${l.id === selectedId ? 'bg-[#2d3a4d]' : 'hover:bg-[#262626]'}`}>
+              onClick={(e) => clickLayer(l.id, e)}
+              className={`flex cursor-pointer select-none flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-[#2a2a2a] px-2 py-1 border-l-2 ${checked.has(l.id) ? 'border-l-sky-400 bg-[#2d3a4d]' : 'border-l-transparent hover:bg-[#262626]'}`}>
               <GripVertical size={12} className="text-neutral-600" />
               <button aria-label="Toggle visibility" onClick={(e) => { e.stopPropagation(); update(l.id, { visible: !l.visible }) }}>
                 {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-neutral-600" />}
@@ -50,7 +43,7 @@ export default function Layers() {
               <button aria-label="Toggle lock" onClick={(e) => { e.stopPropagation(); update(l.id, { locked: !l.locked }) }}>
                 {l.locked ? <Lock size={14} className="text-amber-400" /> : <Unlock size={14} className="text-neutral-600" />}
               </button>
-              {canGroup(l) && <input type="checkbox" aria-label={`Select ${l.name} for grouping`} checked={checked.has(l.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(l.id)} />}
+              {canGroup(l) && <input type="checkbox" aria-label={`Select ${l.name} for grouping`} checked={checked.has(l.id)} onClick={(e) => e.stopPropagation()} onChange={() => clickLayer(l.id, { ctrlKey: true })} />}
               <Icon size={13} />
               <button className="min-w-0 flex-1 truncate text-left">{l.name}</button>
               {l.type === 'image' && !l.img && (

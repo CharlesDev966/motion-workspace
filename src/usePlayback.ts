@@ -1,3 +1,4 @@
+import { bulkDelete, bulkDuplicate, selectAll } from './selection'
 import { useEffect } from 'react'
 import { redo, undo } from './history'
 import { useStore } from './store'
@@ -47,10 +48,17 @@ export function usePlayback() {
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
         e.preventDefault() // stops the browser's bookmark shortcut
         const { selectedId, duplicate } = useStore.getState()
-        if (selectedId && !e.repeat) duplicate(selectedId)
+        if (e.repeat) return
+        if (useStore.getState().selectedLayerIds.length > 1) bulkDuplicate()
+        else if (selectedId) duplicate(selectedId)
         return
       }
       const t = e.target as HTMLElement
+      if ((e.ctrlKey || e.metaKey) && key === 'a' && !t.matches('textarea, input:not([type=checkbox]), [contenteditable]')) {
+        e.preventDefault()
+        selectAll()
+        return
+      }
       // colour swatches take no typing; selects need their own arrows and letters
       if (t.matches('textarea, select, input:not([type=color])') || e.ctrlKey || e.metaKey || e.altKey) return
       const state = useStore.getState()
@@ -72,6 +80,7 @@ export function usePlayback() {
         if (e.repeat) return // holding the key must not wipe several things
         const { selectedKey, selectedId, layers } = state
         if (selectedKey && selectedKey.layerId === selectedId) state.removeKey(selectedKey)
+        else if (state.selectedLayerIds.length > 1) bulkDelete()
         else if (selectedId && !layers.find((l) => l.id === selectedId)?.locked) state.remove(selectedId)
       } else if (panels[e.key.toLowerCase()]) reveal(panels[e.key.toLowerCase()])
     }

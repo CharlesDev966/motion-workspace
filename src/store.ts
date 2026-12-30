@@ -119,7 +119,8 @@ interface State {
   remove: (id: string) => void
   move: (fromId: string, toId: string) => void
   select: (id: string | null) => void
-  picked: Set<string> // extra layers for aligning and grouping
+  selectedLayerIds: string[] // includes selectedId, the primary layer
+  anchorId: string | null // where a Shift-click range starts
 }
 
 const frameOf = (t: number, fps: number) => Math.round(t * fps)
@@ -142,6 +143,14 @@ export function patched(l: Layer, patch: Partial<Layer>, time: number, fps: numb
     next.keyframes = { ...next.keyframes, [p]: upsert(keys, time, value, fps) }
   }
   return next
+}
+
+/** An offset copy with fresh ids. It shares the decoded image, so costs no extra image memory. */
+export function copyLayer(source: Layer): Layer {
+  const keyframes = Object.fromEntries(Object.entries(source.keyframes).map(([prop, keys]) => [
+    prop, keys.map((k) => ({ ...k, id: crypto.randomUUID(), value: prop === 'x' || prop === 'y' ? k.value + 30 : k.value })),
+  ]))
+  return { ...source, id: crypto.randomUUID(), name: `${source.name} copy`, backdrop: false, locked: false, x: source.x + 30, y: source.y + 30, keyframes }
 }
 
 /** Apply fn to one property's keyframe list. Locked layers are left alone. */
@@ -219,11 +228,7 @@ export const useStore = create<State>()((set, get) => ({
     const index = s.layers.findIndex((l) => l.id === id)
     if (index < 0) return s
     const source = s.layers[index]
-    const keyframes = Object.fromEntries(Object.entries(source.keyframes).map(([prop, keys]) => [
-      prop, keys.map((k) => ({ ...k, id: crypto.randomUUID(), value: prop === 'x' || prop === 'y' ? k.value + 30 : k.value })),
-    ]))
-    // the copy shares the decoded image, so it costs no extra image memory
-    const copy: Layer = { ...source, id: crypto.randomUUID(), name: `${source.name} copy`, backdrop: false, locked: false, x: source.x + 30, y: source.y + 30, keyframes }
+    const copy = copyLayer(source)
     return { layers: s.layers.toSpliced(index + 1, 0, copy), selectedId: copy.id, selectedKey: null }
   }),
   setAudio: (audio) => set((s) => {
@@ -314,6 +319,6 @@ export const useStore = create<State>()((set, get) => ({
     layers.splice(to, 0, ...layers.splice(from, 1))
     return { layers }
   }),
-  picked: new Set<string>(),
-  select: (selectedId) => set({ selectedId, picked: new Set() }),
+  selectedLayerIds: [], anchorId: null,
+  select: (selectedId) => set({ selectedId, selectedLayerIds: selectedId ? [selectedId] : [], anchorId: selectedId }),
 }))

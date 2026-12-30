@@ -16,6 +16,9 @@ function signature(a: Layer[], b: Layer[]) {
   return b.flatMap((l, i) => l === a[i] ? [] : [l.id + Object.keys(l).filter((k) => l[k as keyof Layer] !== a[i][k as keyof Layer])]).join()
 }
 
+/** Makes the next change its own undo step, however soon it follows the last one. */
+export const newStep = () => { lastSignature = '' }
+
 const snapshot = ({ layers, templateControls }: Snapshot): Snapshot => ({ layers, templateControls })
 
 /** Typing in one label or range field merges; pinning, removing and reordering do not. */

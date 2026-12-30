@@ -6,6 +6,8 @@ import { togglePlay, usePlayback } from './usePlayback'
 import { importAudio } from './media'
 import { useAudio } from './useAudio'
 import Transitions from './Transitions'
+import BulkBar from './BulkBar'
+import { clickLayer, dragSelection, type Edge } from './selection'
 
 const colors = { rect: '#4f8cff', circle: '#ff8a4c', text: '#a78bfa', image: '#34d399', adjustment: '#94a3b8', path: '#22d3ee', camera: '#f472b6', group: '#fbbf24' }
 
@@ -65,6 +67,7 @@ function Diamond({ keyRef, data }: { keyRef: KeyRef; data: Keyframe }) {
 function Controls() {
   const isPlaying = useStore((s) => s.isPlaying)
   const time = useStore((s) => timecode(s.currentTime, s.fps))
+  const many = useStore((s) => s.selectedLayerIds.length >= 2)
   return (
     <div className="flex items-center gap-3 border-b border-[#2a2a2a] px-3 py-1.5">
       <button aria-label="Jump to start" onClick={() => useStore.getState().setTime(0)}><SkipBack size={15} /></button>
@@ -72,8 +75,7 @@ function Controls() {
         {isPlaying ? <Pause size={15} /> : <Play size={15} />}
       </button>
       <output className="text-sm tabular-nums text-sky-400">{time}</output>
-      <Transitions />
-      <SelectedKey />
+      {many ? <BulkBar /> : <><Transitions /><SelectedKey /></>}
     </div>
   )
 }
@@ -104,16 +106,23 @@ function Ruler() {
 function Bar({ layer }: { layer: Layer }) {
   const duration = useStore((s) => s.duration)
   const fps = useStore((s) => s.fps)
-  const drag = useRef<{ edge: string; x: number; width: number; from: number; to: number } | null>(null)
+  const selected = useStore((s) => s.selectedLayerIds.includes(layer.id))
+  const drag = useRef<{ edge: string; x: number; width: number; from: number; to: number; group?: Layer[]; moved?: boolean } | null>(null)
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    useStore.getState().select(layer.id)
+    if (e.button !== 0) return
+    if (e.shiftKey || e.ctrlKey || e.metaKey) return clickLayer(layer.id, e)
+    const { selectedLayerIds: ids, layers, select } = useStore.getState()
+    const many = ids.length > 1 && ids.includes(layer.id)
+    if (many) useStore.setState({ selectedId: layer.id }) // keep the group so it can be dragged
+    else select(layer.id)
     if (layer.locked) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
       edge: (e.target as HTMLElement).dataset.edge ?? 'move', x: e.clientX,
       width: e.currentTarget.parentElement!.getBoundingClientRect().width,
       from: layer.inPoint, to: layer.outPoint,
+      group: many ? layers.filter((l) => ids.includes(l.id) && !l.locked) : undefined,
     }
   }
   const move = (e: PointerEvent) => {
@@ -121,6 +130,8 @@ function Bar({ layer }: { layer: Layer }) {
     if (!d) return
     const delta = Math.round(((e.clientX - d.x) / d.width) * duration * fps) / fps
     const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+    d.moved ||= delta !== 0
+    if (d.group) { if (d.moved) dragSelection(d.group, d.edge as Edge, delta); return }
     let patch: Partial<Layer>
     if (d.edge === 'in') patch = { inPoint: clamp(d.from + delta, 0, d.to - 1 / fps) }
     else if (d.edge === 'out') patch = { outPoint: clamp(d.to + delta, d.from + 1 / fps, duration) }
@@ -130,12 +141,16 @@ function Bar({ layer }: { layer: Layer }) {
     }
     useStore.getState().update(layer.id, patch)
   }
-  const end = () => { drag.current = null }
+  const end = () => {
+    // a click without a drag narrows the selection back to this layer
+    if (drag.current?.group && !drag.current.moved) useStore.getState().select(layer.id)
+    drag.current = null
+  }
 
   return (
     <div onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       title={`${layer.name}: ${timecode(layer.inPoint, fps)} to ${timecode(layer.outPoint, fps)}`}
-      className={`absolute inset-y-1 touch-none rounded-sm ${layer.locked ? 'cursor-not-allowed' : 'cursor-grab'} ${layer.visible ? '' : 'opacity-35'}`}
+      className={`absolute inset-y-1 touch-none rounded-sm ${layer.locked ? 'cursor-not-allowed' : 'cursor-grab'} ${layer.visible ? '' : 'opacity-35'} ${selected ? 'ring-2 ring-sky-300' : ''}`}
       style={{ left: `${(layer.inPoint / duration) * 100}%`, width: `${((layer.outPoint - layer.inPoint) / duration) * 100}%`, background: colors[layer.type] }}>
       {!layer.locked && ['in', 'out'].map((edge) => (
         <span key={edge} data-edge={edge} className={`absolute inset-y-0 w-1.5 cursor-ew-resize bg-black/35 ${edge === 'in' ? 'left-0' : 'right-0'}`} />
@@ -186,7 +201,7 @@ export default function Timeline() {
   useAudio()
   usePlayback()
   const layers = useStore((s) => s.layers)
-  const selectedId = useStore((s) => s.selectedId)
+  const ids = useStore((s) => s.selectedLayerIds)
   const row = 'grid grid-cols-[240px_1fr] pr-3'
   return (
     <section className="col-span-3 flex min-h-0 flex-col border-t border-[#2a2a2a] bg-[#1e1e1e]">
@@ -199,8 +214,8 @@ export default function Timeline() {
           </div>
           {[...layers].reverse().map((l) => (
             <Fragment key={l.id}>
-            <div className={`${row} h-7 border-b border-[#2a2a2a] ${l.id === selectedId ? 'bg-[#2d3a4d]' : ''}`}>
-              <button className="truncate px-3 text-left" onClick={() => useStore.getState().select(l.id)}>{l.name}</button>
+            <div className={`${row} h-7 border-b border-[#2a2a2a] ${ids.includes(l.id) ? 'bg-[#2d3a4d]' : ''}`}>
+              <button className={`select-none truncate border-l-2 px-3 text-left ${ids.includes(l.id) ? 'border-sky-400' : 'border-transparent'}`} onClick={(e) => clickLayer(l.id, e)}>{l.name}</button>
               <div className="relative"><Bar layer={l} /></div>
             </div>
               {PROPS.filter((p) => l.keyframes[p]?.length || l.expressions?.[p]?.enabled).map((p) => (

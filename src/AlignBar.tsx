@@ -10,7 +10,7 @@ const rows: [Action, string, typeof Crosshair][][] = [
 ]
 
 export default function AlignBar() {
-  const count = useStore((s) => selection(s.layers, s.selectedId, s.picked).length)
+  const count = useStore((s) => selection(s.layers, s.selectedId, new Set(s.selectedLayerIds)).length)
   return (
     <div role="toolbar" aria-label="Align and distribute" className="space-y-1">
       {rows.map((row, i) => (
