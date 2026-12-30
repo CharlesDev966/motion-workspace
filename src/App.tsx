@@ -14,7 +14,6 @@ import Shortcuts from './Shortcuts'
 import Templates from './Templates'
 import Backdrops from './Backdrops'
 import AutoSave from './AutoSave'
-import { supportsWebCodecs } from './exportMp4'
 import { importAudio, importImage } from './media'
 
 const tools: [LayerType, string, typeof Square][] = [
@@ -35,8 +34,7 @@ export default function App() {
   const closeExport = useCallback(() => setExporting(false), [])
   const startExport = () => {
     useStore.getState().setPlaying(false)
-    if (supportsWebCodecs()) setExporting(true)
-    else alert('MP4 export needs WebCodecs, which this browser does not support. Try the latest Chrome or Edge, on localhost or HTTPS.')
+    setExporting(true)
   }
   return (
     <div className="grid h-full grid-cols-[240px_1fr_260px] grid-rows-[auto_minmax(0,1fr)_30vh]">
