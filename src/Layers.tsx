@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { canGroup, preCompose, ungroup } from './group'
 import { Circle, Copy, Image, Eye, EyeOff, GripVertical, Lock, Square, Trash2, Type, Unlock, Wind, Box, SlidersHorizontal, Spline, Video, Folder } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
@@ -15,9 +14,10 @@ export default function Layers() {
     layers: s.layers, selectedId: s.selectedId, select: s.select, update: s.update, remove: s.remove, duplicate: s.duplicate, setParent: s.setParent, move: s.move,
   })))
   const drawn = layers.filter((l) => l.type !== 'camera')
-  const [checked, setChecked] = useState(new Set<string>())
+  const checked = useStore((s) => s.picked)
+  const setChecked = (next: Set<string>) => useStore.setState({ picked: next })
   const chosen = layers.filter((l) => checked.has(l.id) && canGroup(l))
-  const toggle = (id: string) => setChecked((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next })
+  const toggle = (id: string) => { const next = new Set(useStore.getState().picked); if (!next.delete(id)) next.add(id); setChecked(next) }
   return (
     <aside className="min-h-0 overflow-y-auto border-r border-[#2a2a2a] bg-[#1e1e1e]">
       <h2 className="border-b border-[#2a2a2a] px-3 py-2 font-semibold">Layers</h2>
@@ -37,8 +37,10 @@ export default function Layers() {
               onClick={(e) => {
                 if (!e.shiftKey) return select(l.id)
                 // shift adds to the ticks, starting with the layer already selected
-                if (!checked.size && selectedId && selectedId !== l.id) toggle(selectedId)
-                toggle(l.id)
+                const next = new Set(checked)
+                if (!next.size && selectedId && selectedId !== l.id) next.add(selectedId)
+                if (!next.delete(l.id)) next.add(l.id)
+                setChecked(next)
               }}
               className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-[#2a2a2a] px-2 py-1 ${l.id === selectedId ? 'bg-[#2d3a4d]' : 'hover:bg-[#262626]'}`}>
               <GripVertical size={12} className="text-neutral-600" />

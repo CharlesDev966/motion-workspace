@@ -119,6 +119,7 @@ interface State {
   remove: (id: string) => void
   move: (fromId: string, toId: string) => void
   select: (id: string | null) => void
+  picked: Set<string> // extra layers for aligning and grouping
 }
 
 const frameOf = (t: number, fps: number) => Math.round(t * fps)
@@ -130,6 +131,17 @@ function upsert(keys: Keyframe[], time: number, value: number, fps: number): Key
     return keys.map((k) => (frameOf(k.time, fps) === frame ? { ...k, value } : k))
   const key: Keyframe = { id: crypto.randomUUID(), time: frame / fps, value, easing: 'linear' }
   return [...keys, key].sort((a, b) => a.time - b.time)
+}
+
+/** A layer with `patch` applied; animated properties also get a keyframe at `time`. */
+export function patched(l: Layer, patch: Partial<Layer>, time: number, fps: number): Layer {
+  const next: Layer = { ...l, ...patch }
+  for (const p of PROPS) {
+    const keys = l.keyframes[p], value = patch[p]
+    if (value === undefined || !keys?.length) continue
+    next.keyframes = { ...next.keyframes, [p]: upsert(keys, time, value, fps) }
+  }
+  return next
 }
 
 /** Apply fn to one property's keyframe list. Locked layers are left alone. */
@@ -284,18 +296,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     return { layers: [...s.layers, layer], selectedId: layer.id }
   }),
-  update: (id, patch) => set((s) => ({
-    layers: s.layers.map((l) => {
-      if (l.id !== id) return l
-      const next: Layer = { ...l, ...patch }
-      for (const p of PROPS) {
-        const keys = l.keyframes[p], value = patch[p]
-        if (value === undefined || !keys?.length) continue
-        next.keyframes = { ...next.keyframes, [p]: upsert(keys, s.currentTime, value, s.fps) }
-      }
-      return next
-    }),
-  })),
+  update: (id, patch) => set((s) => ({ layers: s.layers.map((l) => (l.id === id ? patched(l, patch, s.currentTime, s.fps) : l)) })),
   remove: (id) => set((s) => {
     return {
     // children are unparented in place
@@ -313,5 +314,6 @@ export const useStore = create<State>()((set, get) => ({
     layers.splice(to, 0, ...layers.splice(from, 1))
     return { layers }
   }),
-  select: (selectedId) => set({ selectedId }),
+  picked: new Set<string>(),
+  select: (selectedId) => set({ selectedId, picked: new Set() }),
 }))

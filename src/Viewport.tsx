@@ -5,7 +5,8 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { isActive, useStore, type Layer } from './store'
 import { parentFrame, toLocalPoint, worldState } from './transform'
 import { renderCanvas } from './render'
-import { snap, type Guide } from './snapping'
+import ViewBar from './ViewBar'
+import { boxOf, drawGuides, drawOverlays, siblingBoxes, snap, useView, type Guide } from './utils/canvasSnapping'
 import { corners3D, depthScale, inQuad, is3D } from './three'
 import { wiggleOffset } from './wiggle'
 import { activeCamera, lensFor, project, unproject } from './camera'
@@ -86,14 +87,18 @@ export default function Viewport() {
         drawMotionPath(ctx, picked, (p) => project(camera, p, width, height), width / (el.getBoundingClientRect().width || width))
         ctx.restore()
       }
-      for (const g of guides.current) {
-        const w = unit(), at = Math.min((g.axis === 'x' ? width : height) - w, Math.max(w, g.at))
-        ctx.strokeStyle = g.center ? '#ff2bd6' : '#00e5ff'
-        ctx.lineWidth = w
-        ctx.beginPath()
-        if (g.axis === 'x') { ctx.moveTo(at, 0); ctx.lineTo(at, height) }
-        else { ctx.moveTo(0, at); ctx.lineTo(width, at) }
-        ctx.stroke()
+      drawOverlays(ctx, width, height, unit())
+      drawGuides(ctx, guides.current, width, height, unit())
+      const { picked: extra } = useStore.getState()
+      for (const other of layers) {
+        if (!extra.has(other.id) || other.id === selectedId || !isActive(other, currentTime)) continue
+        const b = boxOf(worldState(other, layers, currentTime))
+        ctx.save()
+        ctx.strokeStyle = '#3ea6ff'
+        ctx.lineWidth = unit()
+        ctx.setLineDash([4 * unit(), 4 * unit()])
+        ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top)
+        ctx.restore()
       }
       const { drawing } = useStore.getState()
       if (drawing) {
@@ -161,6 +166,7 @@ export default function Viewport() {
     const fit = new ResizeObserver(paint)
     fit.observe(box.current!)
     const unsubscribe = useStore.subscribe(paint) // redraws without React re-renders
+    const unview = useView.subscribe(paint)
     // capture phase, so these keys don't also delete layers or press the focused button while drawing
     const onKey = (e: KeyboardEvent) => {
       const { drawing, finishPath, togglePathTool } = useStore.getState()
@@ -179,7 +185,7 @@ export default function Viewport() {
       else useStore.setState({ drawing: drawing.slice(0, -1) })
     }
     addEventListener('keydown', onKey, true)
-    return () => { fit.disconnect(); unsubscribe(); removeEventListener('keydown', onKey, true) }
+    return () => { fit.disconnect(); unsubscribe(); unview(); removeEventListener('keydown', onKey, true) }
   }, [])
 
   const point = (e: PointerEvent): Point => {
@@ -245,7 +251,10 @@ export default function Viewport() {
       const { layers, select, currentTime, width, height, perspective } = useStore.getState()
       const hit = layers.map((l) => worldState(l, layers, currentTime)).reverse().find((l) => isActive(l, currentTime) && !l.locked && l.type !== 'adjustment' && l.type !== 'camera'
         && (is3D(l) ? inQuad(inScene(l, p), corners3D(l, width, height, perspective)) : onRoute(l, inScene(l, p)) ?? contains(l, inScene(l, p))))
-      select(hit?.id ?? null)
+      const before = useStore.getState()
+      if (e.shiftKey && hit && before.selectedId && before.selectedId !== hit.id) // Shift adds to the selection
+        useStore.setState({ selectedId: hit.id, picked: new Set([...before.picked, before.selectedId, hit.id]) })
+      else if (!e.shiftKey || before.selectedId !== hit?.id) select(hit?.id ?? null)
       const pinned = hit && routeFor(hit, layers, currentTime)?.centred === false
       if (hit && !pinned) next = { mode: 'move', layer: hit, start: inScene(hit, p) }
     }
@@ -290,18 +299,25 @@ export default function Viewport() {
     let patch: Partial<Layer>
     if (d.mode === 'move') {
       const { width, height, perspective } = useStore.getState()
+      let dx = p.x - d.start.x, dy = p.y - d.start.y
+      // Shift keeps the drag on one axis; `lock` is the axis that must not move
+      const lock = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? 'y' : 'x') : undefined
+      if (lock === 'x') dx = 0
+      if (lock === 'y') dy = 0
+      guides.current = []
       if (is3D(l)) { // the pointer moves in screen space, so undo the depth scaling; no snapping
         const f = depthScale(perspective, l.z) || 1
-        guides.current = []
-        patch = { x: l.x + (p.x - d.start.x) / f, y: l.y + (p.y - d.start.y) / f }
-      } else if (lensOf(l)) { // the composition's edges are not the frame's under a camera, so no snapping
-        guides.current = []
-        patch = { x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }
-      } else {
-      const snapped = snap({ ...l, x: l.x + p.x - d.start.x, y: l.y + p.y - d.start.y }, width, height, 8 * unit())
-      guides.current = snapped.guides // set before update(), which redraws
-      patch = { x: snapped.x, y: snapped.y }
+        dx /= f
+        dy /= f
+      } else if (!lensOf(l) && useView.getState().snap && !e.altKey) { // no snapping under a camera
+        const b = boxOf(l)
+        const moved = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy }
+        const snapped = snap(moved, siblingBoxes(l.id), width, height, 6 * unit(), lock)
+        guides.current = snapped.guides // set before update(), which redraws
+        dx += snapped.dx
+        dy += snapped.dy
       }
+      patch = { x: l.x + dx, y: l.y + dy }
     }
     else if (d.mode === 'resize') patch = resize(l, d.sx, d.sy, p)
     else {
@@ -334,7 +350,8 @@ export default function Viewport() {
   }
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-col bg-[#121212] p-4">
+    <main className="flex min-h-0 min-w-0 flex-col bg-[#121212] p-2">
+      <ViewBar />
       <MotionSketch />
       <div ref={box} className="relative min-h-0 w-full flex-1 overflow-hidden">
         <canvas ref={canvas}

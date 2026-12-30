@@ -2,6 +2,7 @@ import { PinButton } from './TemplatePanel'
 import { ExpressionDrawer, FxButton } from './Expressions'
 import { useState } from 'react'
 import { Timer } from 'lucide-react'
+import AlignBar from './AlignBar'
 import { useStore, type Blend, type TextAnim, type Mask } from './store'
 import CurveEditor from './CurveEditor'
 import { DEFAULT_BLOBS } from './mesh'
@@ -104,6 +105,7 @@ export default function Properties() {
             </>
           ) : (<>
           <h3 className="font-semibold">Transform</h3>
+          <AlignBar />
           <div data-prop="position" className="space-y-1">
           <div className="flex items-center gap-2"><Stopwatch id={layer.id} label="Position" props={['x', 'y']} />Position</div>
           <div className="grid grid-cols-2 gap-2">
